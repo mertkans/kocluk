@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthProvider';
 import { supabase } from '@/lib/supabaseClient';
 import { Button, Empty, Field, Figures, IconButton, LinkButton, lira, Loading, Page, PageTitle, Panel, Section } from '@/components/ui';
+import { todayLocal } from '@/lib/today';
 
 // Virgül veya nokta ile girilen ondalıkları sayıya çevir
 function parseUnit(str) {
@@ -16,11 +17,6 @@ function formatDate(dateStr) {
     if (!dateStr) return '';
     const d = new Date(dateStr + 'T12:00:00');
     return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
-}
-
-function todayLocal() {
-    const now = new Date();
-    return now.toISOString().split('T')[0];
 }
 
 export default function StudentLessonsPage() {

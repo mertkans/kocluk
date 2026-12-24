@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Button, Checkbox, Choice, Dialog, DialogActions, Field, LinkButton } from '@/components/ui';
+import { todayLocal } from '@/lib/today';
 
 const DURATIONS = [
   { label: '30 dk', value: 30 },
@@ -20,10 +21,6 @@ const HOURS = Array.from({ length: 16 }, (_, i) => {
     return { label: `${String(h).padStart(2, '0')}:30`, value: `${String(h).padStart(2, '0')}:30` };
   })
 ).sort((a, b) => a.value.localeCompare(b.value));
-
-function todayLocal() {
-  return new Date().toISOString().split('T')[0];
-}
 
 export default function AgendaModal({ show, onClose, onSave, students, editLesson }) {
   const isEdit = !!editLesson;
