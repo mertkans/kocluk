@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthProvider';
-import { supabase } from '@/lib/supabaseClient';
+import { apiFetch } from '@/lib/apiFetch';
 import Link from 'next/link';
 import { assignmentSummary, Button, Empty, LinkButton, LoadError, Loading, Page, PageTitle, Score, Section } from '@/components/ui';
 
@@ -22,26 +22,12 @@ export default function StudentDashboard() {
         setError(null);
 
         try {
-            // Bana atanan ödevleri çek
-            const { data: asData, error: asError } = await supabase
-                .from('assignment_students')
-                .select('assignment_id, assignments(*)')
-                .eq('student_id', profile.id);
-            
-            if (asError) throw asError;
+            const res = await apiFetch('/api/student/assignments');
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error);
 
-            const assignmentList = (asData || []).map((a) => a.assignments).filter(Boolean);
-            setAssignments(assignmentList);
-
-            // Teslim ettiğim ödevleri çek
-            const { data: subData, error: subError } = await supabase
-                .from('submissions')
-                .select('assignment_id, score')
-                .eq('student_id', profile.id);
-            
-            if (subError) throw subError;
-
-            setSubmissions(subData || []);
+            setAssignments(data.assignments);
+            setSubmissions(data.submissions);
         } catch (err) {
             console.error('Öğrenci verisi çekme hatası:', err);
             setError(err.message || 'Ödevlerinizi yüklerken bir sorun oluştu.');

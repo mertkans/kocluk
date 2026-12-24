@@ -60,8 +60,8 @@ export default function RegisterPage() {
                 <Field label="E-posta adresi">
                     <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="field" />
                 </Field>
-                <Field label="Şifre" hint="En az 6 karakter">
-                    <input type="password" required minLength={6} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="field" />
+                <Field label="Şifre" hint="En az 8 karakter">
+                    <input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="field" />
                 </Field>
                 <Button type="submit" disabled={loading} className="w-full">
                     {loading ? 'Kaydediliyor…' : 'Kayıt ol'}

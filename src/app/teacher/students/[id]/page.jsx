@@ -3,9 +3,10 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthProvider';
+import { apiFetch } from '@/lib/apiFetch';
 import { supabase } from '@/lib/supabaseClient';
 import Link from 'next/link';
-import { assignmentSummary, Button, Choice, Empty, Field, Figures, LinkButton, Loading, Notice, Page, PageTitle, Panel, ResultBar, Score, scoreColor, Section, TopicTable } from '@/components/ui';
+import { assignmentSummary, Button, Choice, ConfirmDialog, Empty, Field, Figures, LinkButton, Loading, Notice, Page, PageTitle, Panel, ResultBar, Score, scoreColor, Section, TopicTable } from '@/components/ui';
 import { subDays, subMonths, startOfDay } from 'date-fns';
 import { getAssignmentTests } from '@/lib/evaluate';
 
@@ -46,8 +47,8 @@ export default function StudentDetailPage() {
     const [timeFilter, setTimeFilter] = useState('all');
     const [selectedSubs, setSelectedSubs] = useState([]);
 
-    const [showPassword, setShowPassword] = useState(false);
-    const [passwordData, setPasswordData] = useState(null);
+    const [newPassword, setNewPassword] = useState(null);
+    const [confirmPassword, setConfirmPassword] = useState(false);
     const [passwordLoading, setPasswordLoading] = useState(false);
 
     const [editing, setEditing] = useState(false);
@@ -107,21 +108,14 @@ export default function StudentDetailPage() {
         setLoading(false);
     };
 
-    const handleShowPassword = async () => {
-        if (passwordData) {
-            setShowPassword(!showPassword);
-            return;
-        }
+    const handleNewPassword = async () => {
+        setConfirmPassword(false);
         setPasswordLoading(true);
         try {
-            const res = await fetch(`/api/students/${id}/password`);
+            const res = await apiFetch(`/api/students/${id}/password`, { method: 'POST' });
             const data = await res.json();
-            if (data.success) {
-                setPasswordData(data.password);
-                setShowPassword(true);
-            } else {
-                alert(data.error || 'Şifre alınamadı.');
-            }
+            if (data.success) setNewPassword(data.password);
+            else alert(data.error || 'Yeni şifre verilemedi.');
         } catch {
             alert('Bir hata oluştu.');
         } finally {
@@ -146,7 +140,7 @@ export default function StudentDetailPage() {
         setEditLoading(true);
         setEditError('');
         try {
-            const res = await fetch(`/api/students/${id}`, {
+            const res = await apiFetch(`/api/students/${id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(editData),
@@ -308,10 +302,13 @@ export default function StudentDetailPage() {
                         <span className="[overflow-wrap:anywhere]">{student.email}</span>
                         {student.phone && <span className="block">{student.phone}</span>}
                         <span className="block">
-                            Şifre: {showPassword && passwordData && <span className="mr-3 font-mono font-bold text-ink">{passwordData}</span>}
-                            <LinkButton onClick={handleShowPassword} disabled={passwordLoading}>
-                                {passwordLoading ? 'Getiriliyor…' : showPassword ? 'Gizle' : 'Göster'}
-                            </LinkButton>
+                            {newPassword
+                                ? <>Yeni şifre: <span className="font-mono font-bold text-ink">{newPassword}</span> (şimdi not alın, bir daha gösterilmez)</>
+                                : (
+                                    <LinkButton onClick={() => setConfirmPassword(true)} disabled={passwordLoading}>
+                                        {passwordLoading ? 'Şifre hazırlanıyor…' : 'Yeni şifre ver'}
+                                    </LinkButton>
+                                )}
                         </span>
                     </>
                 }
@@ -324,6 +321,12 @@ export default function StudentDetailPage() {
             >
                 {student.name}
             </PageTitle>
+
+            {confirmPassword && (
+                <ConfirmDialog title="Yeni şifre verilsin mi?" confirmLabel="Yeni şifre ver" onConfirm={handleNewPassword} onClose={() => setConfirmPassword(false)}>
+                    <p>Öğrencinin şu anki şifresi çalışmaz olur. Yeni şifreyi öğrenciye siz iletirsiniz.</p>
+                </ConfirmDialog>
+            )}
 
             {editing && (
                 <Panel className="max-w-[842px]">

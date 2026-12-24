@@ -1,49 +1,24 @@
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { NextResponse } from 'next/server';
+import { createAccount, fail, MIN_PASSWORD_LENGTH, requireRole, serverError, text } from '@/lib/apiAuth';
 
 export async function POST(request) {
     try {
-        if (!supabaseAdmin) {
-            return NextResponse.json({ error: 'Supabase yapılandırılmamış.' }, { status: 500 });
-        }
-        const { name, email, password } = await request.json();
+        const { denied } = await requireRole(request, 'admin');
+        if (denied) return denied;
 
-        if (!name || !email || !password) {
-            return NextResponse.json({ error: 'Ad, email ve şifre zorunludur.' }, { status: 400 });
-        }
+        const body = await request.json();
+        const name = text(body.name);
+        const email = text(body.email).toLowerCase();
+        const password = body.password;
 
-        // Supabase Auth'a öğretmen kaydet
-        const { data: authUser, error: authError } = await supabaseAdmin.auth.admin.createUser({
-            email,
-            password,
-            email_confirm: true,
-        });
+        if (!name || !email || typeof password !== 'string') return fail('Ad, e-posta ve şifre zorunludur.');
+        if (password.length < MIN_PASSWORD_LENGTH) return fail(`Şifre en az ${MIN_PASSWORD_LENGTH} karakter olmalıdır.`);
 
-        if (authError) {
-            if (authError.message?.includes('already been registered')) {
-                return NextResponse.json({ error: 'Bu email adresi zaten kayıtlı.' }, { status: 400 });
-            }
-            return NextResponse.json({ error: authError.message }, { status: 400 });
-        }
+        const account = await createAccount({ email, password, profile: { name, role: 'teacher' } });
+        if (account.denied) return account.denied;
 
-        // Users tablosuna öğretmen profilini ekle
-        const { error: profileError } = await supabaseAdmin.from('users').insert([{
-            id: authUser.user.id,
-            name,
-            email,
-            role: 'teacher',
-        }]);
-
-        if (profileError) {
-            await supabaseAdmin.auth.admin.deleteUser(authUser.user.id);
-            return NextResponse.json({ error: profileError.message }, { status: 500 });
-        }
-
-        return NextResponse.json({
-            success: true,
-            teacher: { id: authUser.user.id, name, email },
-        });
+        return NextResponse.json({ success: true, teacher: { id: account.id, name, email } });
     } catch (err) {
-        return NextResponse.json({ error: err.message }, { status: 500 });
+        return serverError('admin/create-teacher', err);
     }
 }

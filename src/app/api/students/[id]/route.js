@@ -1,62 +1,48 @@
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { NextResponse } from 'next/server';
+import { fail, findManagedStudent, ownsClass, parsePrice, requireRole, serverError, text } from '@/lib/apiAuth';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export async function PUT(request, { params }) {
     try {
-        if (!supabaseAdmin) {
-            return NextResponse.json({ error: 'Supabase yapılandırılmamış.' }, { status: 500 });
-        }
+        const { profile, denied } = await requireRole(request, 'teacher', 'admin');
+        if (denied) return denied;
 
         const { id } = await params;
-        if (!id) {
-            return NextResponse.json({ error: 'Öğrenci ID eksik.' }, { status: 400 });
+        const student = await findManagedStudent(profile, id);
+        if (!student) return fail('Öğrenci bulunamadı.', 404);
+
+        const { name, phone, classId, email, defaultLessonPrice } = await request.json();
+        if (!text(name)) return fail('Ad soyad zorunludur.');
+
+        const updateData = { name: text(name), phone: text(phone) || null };
+
+        if (defaultLessonPrice !== undefined) {
+            const price = parsePrice(defaultLessonPrice);
+            if (price === undefined) return fail('Ders ücreti geçerli bir sayı olmalıdır.');
+            updateData.default_lesson_price = price;
         }
 
-        const body = await request.json();
-        const { name, phone, classId, email, defaultLessonPrice } = body;
-
-        if (!name?.trim()) {
-            return NextResponse.json({ error: 'Ad Soyad zorunludur.' }, { status: 400 });
-        }
-
-        // Users tablosunu güncelle
-        const updateData = {
-            name: name.trim(),
-            phone: phone?.trim() || null,
-            default_lesson_price: defaultLessonPrice !== undefined
-                ? (defaultLessonPrice === '' || defaultLessonPrice === null ? null : parseFloat(defaultLessonPrice))
-                : undefined,
-        };
-
-        // class_id varsa ekle (classes tablosu yoksa hata vermemesi için)
         if (classId !== undefined) {
+            if (classId && !(await ownsClass(student.created_by, classId))) return fail('Seçilen sınıf bulunamadı.');
             updateData.class_id = classId || null;
         }
 
-        const { error: profileError } = await supabaseAdmin
-            .from('users')
-            .update(updateData)
-            .eq('id', id);
+        const { error: profileError } = await supabaseAdmin.from('users').update(updateData).eq('id', id);
+        if (profileError) throw profileError;
 
-        if (profileError) {
-            return NextResponse.json({ error: profileError.message }, { status: 500 });
-        }
-
-        // Email değişmişse Auth'ta da güncelle
-        if (email?.trim()) {
-            const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(id, {
-                email: email.trim(),
-            });
+        const newEmail = text(email).toLowerCase();
+        if (newEmail) {
+            const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(id, { email: newEmail });
             if (authError) {
-                return NextResponse.json({ error: 'Profil güncellendi ama email güncellenemedi: ' + authError.message }, { status: 500 });
+                console.error('[students/update]', authError);
+                return fail('Bilgiler kaydedildi ama e-posta değiştirilemedi. Adres başka bir hesapta kayıtlı olabilir.');
             }
-
-            // Users tablosundaki email'i de güncelle
-            await supabaseAdmin.from('users').update({ email: email.trim() }).eq('id', id);
+            const { error: emailError } = await supabaseAdmin.from('users').update({ email: newEmail }).eq('id', id);
+            if (emailError) throw emailError;
         }
 
         return NextResponse.json({ success: true });
     } catch (err) {
-        return NextResponse.json({ error: err.message }, { status: 500 });
+        return serverError('students/update', err);
     }
 }

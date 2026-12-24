@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { apiFetch } from '@/lib/apiFetch';
 import { supabase } from '@/lib/supabaseClient';
 import { assignmentSummary, Empty, Figures, LinkButton, Loading, Page, PageTitle, Section } from '@/components/ui';
 
@@ -32,7 +33,7 @@ export default function AdminPage() {
         if (!confirm(`"${userName}" kullanıcısını silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`)) return;
         setDeleteLoading(userId);
         try {
-            const res = await fetch('/api/admin/delete-user', {
+            const res = await apiFetch('/api/admin/delete-user', {
                 method: 'DELETE',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ userId }),

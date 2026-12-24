@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { apiFetch } from '@/lib/apiFetch';
 import { supabase } from '@/lib/supabaseClient';
 import { Button, Choice, Empty, Field, LinkButton, Loading, Notice, Page, PageTitle, Panel } from '@/components/ui';
 
@@ -30,7 +31,7 @@ export default function AdminUsersPage() {
         if (!confirm(`"${userName}" kullanıcısını silmek istediğinize emin misiniz?`)) return;
         setDeleteLoading(userId);
         try {
-            const res = await fetch('/api/admin/delete-user', {
+            const res = await apiFetch('/api/admin/delete-user', {
                 method: 'DELETE',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ userId }),
@@ -48,7 +49,7 @@ export default function AdminUsersPage() {
         setFormSuccess('');
         setFormLoading(true);
         try {
-            const res = await fetch('/api/admin/create-teacher', {
+            const res = await apiFetch('/api/admin/create-teacher', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(formData),
@@ -95,8 +96,8 @@ export default function AdminUsersPage() {
                             <Field label="E-posta">
                                 <input type="email" required value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} className="field" />
                             </Field>
-                            <Field label="Şifre" hint="En az 6 karakter">
-                                <input type="text" required minLength={6} autoComplete="off" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} className="field" />
+                            <Field label="Şifre" hint="En az 8 karakter">
+                                <input type="text" required minLength={8} autoComplete="off" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} className="field" />
                             </Field>
                         </div>
                         <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">

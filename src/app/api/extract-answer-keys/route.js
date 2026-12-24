@@ -1,4 +1,5 @@
 import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai';
+import { requireRole } from '@/lib/apiAuth';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
@@ -60,20 +61,23 @@ const responseSchema = {
 
 export async function POST(request) {
     try {
+        const { denied } = await requireRole(request, 'teacher', 'admin');
+        if (denied) return denied;
+
         const apiKey = process.env.GEMINI_API_KEY;
         if (!apiKey) {
             return Response.json(
-                { error: 'GEMINI_API_KEY tanımlı değil. Lütfen .env.local dosyasına ekleyin.' },
+                { error: 'Dosyadan okuma şu anda kullanılamıyor (sunucu ayarı eksik).' },
                 { status: 500 }
             );
         }
 
         const formData = await request.formData();
         const file = formData.get('file');
-        const bookName = formData.get('bookName')?.trim();
-        const unitName = formData.get('unitName')?.trim();
+        const bookName = String(formData.get('bookName') ?? '').trim().slice(0, 200);
+        const unitName = String(formData.get('unitName') ?? '').trim().slice(0, 200);
 
-        if (!file || !bookName) {
+        if (!(file instanceof File) || !bookName) {
             return Response.json(
                 { error: 'Dosya ve kitap adı zorunludur.' },
                 { status: 400 }
@@ -189,7 +193,7 @@ Görevin:
     } catch (err) {
         console.error('extract-answer-keys error:', err);
         return Response.json(
-            { error: 'Beklenmeyen bir hata oluştu: ' + err.message },
+            { error: 'Dosya okunamadı. Lütfen tekrar deneyin.' },
             { status: 500 }
         );
     }

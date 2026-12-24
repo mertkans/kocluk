@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthProvider';
-import { supabase } from '@/lib/supabaseClient';
+import { apiFetch } from '@/lib/apiFetch';
 import OpticalForm from '@/components/OpticalForm';
-import { Button, Loading, Page, PageTitle, Panel, ResultBar, Score, scoreColor, Section } from '@/components/ui';
-import { evaluateSubmission, evaluateMultiTestSubmission, getAssignmentTests } from '@/lib/evaluate';
+import { Button, LoadError, Loading, Page, PageTitle, Panel, ResultBar, Score, scoreColor, Section } from '@/components/ui';
+import { evaluateMultiTestSubmission } from '@/lib/evaluate';
 
 export default function StudentAssignmentPage() {
     const { id } = useParams();
@@ -15,6 +15,7 @@ export default function StudentAssignmentPage() {
     const [submission, setSubmission] = useState(null);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState(null);
 
     // Çoklu test state
     const [tests, setTests] = useState([]);
@@ -27,133 +28,52 @@ export default function StudentAssignmentPage() {
         if (profile && id) fetchData();
     }, [profile, id]);
 
+    // Teslim edilmişse yanıtta cevap anahtarı da gelir; sonuç ona göre gösterilir.
+    const showAssignment = ({ assignment, submission }) => {
+        setAssignment(assignment);
+        setTests(assignment.tests);
+        setSubmission(submission);
+        if (!submission) return;
+
+        const saved = submission.answers || {};
+        const isPerTest = assignment.tests.some((t) => t.id in saved);
+        const savedMap = isPerTest ? saved : { [assignment.tests[0].id]: saved }; // eski teslimler düz nesne
+        const { perTest, overall } = evaluateMultiTestSubmission(savedMap, assignment.tests);
+
+        setAnswersMap(savedMap);
+        setFeedbackMap(Object.fromEntries(perTest.map((t) => [t.testId, t.feedback])));
+        setPerTestScores(perTest);
+        setOverallScore(overall);
+    };
+
     const fetchData = async () => {
         setLoading(true);
-
-        const { data: aData } = await supabase
-            .from('assignments')
-            .select('*')
-            .eq('id', id)
-            .single();
-        setAssignment(aData);
-
-        if (aData) {
-            const assignmentTests = getAssignmentTests(aData);
-            setTests(assignmentTests);
-
-            // Daha önce çözülmüş mü kontrol et
-            const { data: subData } = await supabase
-                .from('submissions')
-                .select('*')
-                .eq('assignment_id', id)
-                .eq('student_id', profile.id)
-                .single();
-
-            if (subData) {
-                setSubmission(subData);
-
-                // Eski format mı yoksa yeni format mı kontrol et
-                const isMultiTest = assignmentTests.length > 1 || (aData.tests && Array.isArray(aData.tests));
-
-                if (isMultiTest) {
-                    // Yeni format: answers = { test_0: {...}, test_1: {...} }
-                    // veya eski teslim ise düz obje olabilir
-                    let savedAnswersMap = subData.answers;
-                    if (savedAnswersMap && !savedAnswersMap['test_0'] && assignmentTests.length === 1) {
-                        // Eski format cevapları tek teste çevir
-                        savedAnswersMap = { 'test_0': savedAnswersMap };
-                    }
-                    setAnswersMap(savedAnswersMap || {});
-
-                    const evaluation = evaluateMultiTestSubmission(savedAnswersMap || {}, assignmentTests);
-                    const fbMap = {};
-                    evaluation.perTest.forEach((pt) => {
-                        fbMap[pt.testId] = pt.feedback;
-                    });
-                    setFeedbackMap(fbMap);
-                    setPerTestScores(evaluation.perTest);
-                    setOverallScore(evaluation.overall);
-                } else {
-                    // Tek test — eski format
-                    const studentAnswers = subData.answers || {};
-                    setAnswersMap({ 'test_0': studentAnswers });
-
-                    const evaluation = evaluateSubmission(studentAnswers, assignmentTests[0].answer_key);
-                    setFeedbackMap({ 'test_0': evaluation.feedback });
-                    setPerTestScores([{ testId: 'test_0', testName: assignmentTests[0].name, score: evaluation.score, feedback: evaluation.feedback }]);
-                    setOverallScore(evaluation.score);
-                }
-            }
+        setError(null);
+        try {
+            const res = await apiFetch(`/api/student/assignments/${id}`);
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error);
+            showAssignment(data);
+        } catch (err) {
+            setError(err.message);
         }
         setLoading(false);
     };
 
     const handleSubmit = async () => {
         if (submitting) return;
-
-        // Validate: en az bir testte cevap girilmiş mi?
-        const totalAnswered = Object.values(answersMap).reduce((sum, a) => sum + Object.keys(a || {}).length, 0);
-        if (totalAnswered === 0) {
-            alert('En az bir test için cevap girmelisiniz.');
-            return;
-        }
-
         setSubmitting(true);
-
         try {
-            const isMultiTest = tests.length > 1 || (assignment.tests && Array.isArray(assignment.tests));
-
-            let scoreToSave;
-            let answersToSave;
-
-            if (isMultiTest) {
-                const evaluation = evaluateMultiTestSubmission(answersMap, tests);
-                scoreToSave = {
-                    ...evaluation.overall,
-                    perTest: evaluation.perTest.map((pt) => ({
-                        testId: pt.testId,
-                        testName: pt.testName,
-                        ...pt.score,
-                    })),
-                };
-                answersToSave = answersMap;
-
-                setFeedbackMap({});
-                const fbMap = {};
-                evaluation.perTest.forEach((pt) => {
-                    fbMap[pt.testId] = pt.feedback;
-                });
-                setFeedbackMap(fbMap);
-                setPerTestScores(evaluation.perTest);
-                setOverallScore(evaluation.overall);
-            } else {
-                // Tek test uyumluluğu
-                const singleAnswers = answersMap['test_0'] || {};
-                const evaluation = evaluateSubmission(singleAnswers, tests[0].answer_key);
-                scoreToSave = evaluation.score;
-                answersToSave = singleAnswers;
-
-                setFeedbackMap({ 'test_0': evaluation.feedback });
-                setPerTestScores([{ testId: 'test_0', testName: tests[0].name, score: evaluation.score, feedback: evaluation.feedback }]);
-                setOverallScore(evaluation.score);
-            }
-
-            const { data, error } = await supabase
-                .from('submissions')
-                .insert([{
-                    assignment_id: id,
-                    student_id: profile.id,
-                    answers: answersToSave,
-                    score: scoreToSave,
-                }])
-                .select()
-                .single();
-
-            if (error) throw error;
-
-            setSubmission(data);
+            const res = await apiFetch(`/api/student/assignments/${id}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ answers: answersMap }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error);
+            showAssignment(data);
         } catch (err) {
-            alert('Gönderim hatası: ' + err.message);
+            alert('Gönderilemedi: ' + err.message);
         }
         setSubmitting(false);
     };
@@ -166,10 +86,11 @@ export default function StudentAssignmentPage() {
         }));
     };
 
+    if (error) return <LoadError message={error} onRetry={fetchData} />;
     if (loading || !assignment) return <Loading />;
 
     const isSubmitted = !!submission;
-    const totalQuestions = tests.reduce((sum, t) => sum + (Object.keys(t.answer_key || {}).length || t.question_count), 0);
+    const totalQuestions = tests.reduce((sum, t) => sum + t.scored_count, 0);
     const totalAnswered = Object.values(answersMap).reduce((sum, a) => sum + Object.keys(a || {}).length, 0);
 
     return (
@@ -226,7 +147,7 @@ export default function StudentAssignmentPage() {
                             initialAnswers={answersMap[test.id] || {}}
                             readOnly={isSubmitted}
                             feedback={feedbackMap[test.id] || {}}
-                            answerKey={isSubmitted ? test.answer_key : {}}
+                            answerKey={test.answer_key || {}}
                             onChange={(answers) => handleTestAnswersChange(test.id, answers)}
                             hideSubmit={true}
                         />

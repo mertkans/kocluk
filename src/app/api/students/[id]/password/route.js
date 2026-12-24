@@ -1,45 +1,25 @@
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { NextResponse } from 'next/server';
+import { fail, findManagedStudent, generatePassword, requireRole, serverError } from '@/lib/apiAuth';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
-export async function GET(request, { params }) {
+// Öğrenciye yeni şifre verir. Mevcut şifre okunamaz, çünkü saklanmaz.
+export async function POST(request, { params }) {
     try {
-        if (!supabaseAdmin) {
-            return NextResponse.json({ error: 'Supabase yapılandırılmamış.' }, { status: 500 });
-        }
+        const { profile, denied } = await requireRole(request, 'teacher', 'admin');
+        if (denied) return denied;
 
         const { id } = await params;
-        if (!id) {
-            return NextResponse.json({ error: 'Öğrenci ID eksik.' }, { status: 400 });
-        }
+        if (!(await findManagedStudent(profile, id))) return fail('Öğrenci bulunamadı.', 404);
 
-        // 1. Kullanıcıyı Admin API ile çek
-        const { data: user, error: userError } = await supabaseAdmin.auth.admin.getUserById(id);
-
-        if (userError || !user?.user) {
-            return NextResponse.json({ error: 'Öğrenci bulunamadı veya Auth bilgisine ulaşılamadı.' }, { status: 404 });
-        }
-
-        let plainPassword = user.user.user_metadata?.plain_password;
-
-        // 2. Eğer plain_password yoksa (eski kayıtlar için), yeni şifre oluştur, kaydet ve döndür
-        if (!plainPassword) {
-            plainPassword = Math.random().toString(36).slice(-4).toUpperCase() + Math.random().toString(36).slice(-4);
-            
-            const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(id, {
-                password: plainPassword,
-                user_metadata: { ...user.user.user_metadata, plain_password: plainPassword }
-            });
-
-            if (updateError) {
-                return NextResponse.json({ error: 'Eski kayıt için şifre güncellenemedi.' }, { status: 500 });
-            }
-        }
-
-        return NextResponse.json({
-            success: true,
-            password: plainPassword,
+        const password = generatePassword();
+        const { error } = await supabaseAdmin.auth.admin.updateUserById(id, {
+            password,
+            user_metadata: { plain_password: null }, // eski kayıtlardaki açık şifreyi siler
         });
+        if (error) throw error;
+
+        return NextResponse.json({ success: true, password }, { headers: { 'Cache-Control': 'no-store' } });
     } catch (err) {
-        return NextResponse.json({ error: err.message }, { status: 500 });
+        return serverError('students/password', err);
     }
 }

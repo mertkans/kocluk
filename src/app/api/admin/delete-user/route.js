@@ -1,27 +1,34 @@
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { NextResponse } from 'next/server';
+import { fail, findManagedStudent, requireRole, serverError } from '@/lib/apiAuth';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
+
+// Yönetici öğretmen ve öğrenci hesaplarını, öğretmen yalnız kendi öğrencisini silebilir.
+async function canDelete(profile, userId) {
+    if (profile.role === 'teacher') return !!(await findManagedStudent(profile, userId));
+
+    const { data, error } = await supabaseAdmin.from('users').select('role').eq('id', userId).maybeSingle();
+    if (error) throw error;
+    return !!data && data.role !== 'admin';
+}
 
 export async function DELETE(request) {
     try {
-        if (!supabaseAdmin) {
-            return NextResponse.json({ error: 'Supabase yapılandırılmamış.' }, { status: 500 });
-        }
+        const { profile, denied } = await requireRole(request, 'admin', 'teacher');
+        if (denied) return denied;
+
         const { userId } = await request.json();
+        if (typeof userId !== 'string' || !userId) return fail('Kullanıcı seçilmedi.');
+        if (!(await canDelete(profile, userId))) return fail('Kullanıcı bulunamadı ya da silme yetkiniz yok.', 404);
 
-        if (!userId) {
-            return NextResponse.json({ error: 'Kullanıcı ID zorunludur.' }, { status: 400 });
-        }
-
-        // Users tablosundan sil (CASCADE ile bağlı veriler otomatik silinir)
+        // Bağlı kayıtlar CASCADE ile silinir
         const { error: dbError } = await supabaseAdmin.from('users').delete().eq('id', userId);
-        if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 });
+        if (dbError) throw dbError;
 
-        // Supabase Auth'tan sil
         const { error: authError } = await supabaseAdmin.auth.admin.deleteUser(userId);
-        if (authError) return NextResponse.json({ error: authError.message }, { status: 500 });
+        if (authError) throw authError;
 
         return NextResponse.json({ success: true });
     } catch (err) {
-        return NextResponse.json({ error: err.message }, { status: 500 });
+        return serverError('admin/delete-user', err);
     }
 }

@@ -30,7 +30,6 @@ export default function LoginPage() {
 
             // Kullanıcının rolünü çek
             const userId = authData.user.id;
-            console.log('Auth başarılı, user id:', userId);
 
             const { data: userData, error: userError } = await supabase
                 .from('users')
@@ -38,12 +37,9 @@ export default function LoginPage() {
                 .eq('id', userId)
                 .single();
 
-            console.log('Users sorgusu:', { userData, userError });
-
             if (userError) {
-                throw new Error(
-                    `Profil bulunamadı. Auth UUID: ${userId} — Lütfen Supabase "users" tablosundaki "id" sütununda bu UUID'nin olduğundan emin olun. (Hata: ${userError.code})`
-                );
+                console.error('Profil okunamadı:', userError.code);
+                throw new Error('Hesabınızın profili bulunamadı. Lütfen öğretmeninize ya da yöneticiye haber verin.');
             }
 
             // Rol bazlı yönlendirme

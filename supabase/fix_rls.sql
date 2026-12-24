@@ -1,3 +1,6 @@
+-- DİKKAT: Bu dosya eski kuralları kurar ve public şemadaki BÜTÜN kuralları siler.
+-- Çalıştırırsanız ardından mutlaka guvenlik-1-kurallar.sql dosyasını çalıştırın.
+
 -- =============================================
 -- RLS TAMİRİ V2 — ÇAPRAZ TABLO DÖNGÜSÜNÜ KIRAN KESİN ÇÖZÜM
 -- =============================================
@@ -74,12 +77,6 @@ ALTER TABLE submissions ENABLE ROW LEVEL SECURITY;
 -- ===== USERS =====
 CREATE POLICY "users_select_own" ON users
   FOR SELECT USING (auth.uid() = id);
-
-CREATE POLICY "users_insert_own" ON users
-  FOR INSERT WITH CHECK (auth.uid() = id);
-
-CREATE POLICY "users_update_own" ON users
-  FOR UPDATE USING (auth.uid() = id);
 
 CREATE POLICY "users_admin_all" ON users
   FOR ALL USING (get_my_role() = 'admin');

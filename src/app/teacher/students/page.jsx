@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthProvider';
+import { apiFetch } from '@/lib/apiFetch';
 import { supabase } from '@/lib/supabaseClient';
 import Link from 'next/link';
 import { Button, ConfirmDialog, Empty, Field, LinkButton, Loading, Notice, Page, PageTitle, Panel } from '@/components/ui';
@@ -72,10 +73,10 @@ export default function TeacherStudentsPage() {
         }
 
         try {
-            const res = await fetch('/api/students/create', {
+            const res = await apiFetch('/api/students/create', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ...formData, teacherId: profile.id }),
+                body: JSON.stringify(formData),
             });
             const data = await res.json();
 
@@ -99,7 +100,7 @@ export default function TeacherStudentsPage() {
         setDeleting(student.id);
 
         try {
-            const res = await fetch('/api/admin/delete-user', {
+            const res = await apiFetch('/api/admin/delete-user', {
                 method: 'DELETE',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ userId: student.id }),
@@ -141,7 +142,7 @@ export default function TeacherStudentsPage() {
                                     <dt className="text-body">Şifre</dt>
                                     <dd className="font-mono font-bold">{createdStudent.password}</dd>
                                 </dl>
-                                <p className="mt-3 text-caption">Şifreyi daha sonra öğrencinin sayfasında da görebilirsiniz.</p>
+                                <p className="mt-3 text-caption">Bu şifre bir daha gösterilmez, şimdi not alın. Unutulursa öğrencinin sayfasından yeni şifre verebilirsiniz.</p>
                             </Notice>
                         </div>
                     )}

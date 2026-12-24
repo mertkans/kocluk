@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/context/AuthProvider';
+import { apiFetch } from '@/lib/apiFetch';
 import { supabase } from '@/lib/supabaseClient';
 import Icon from '@/components/Icon';
 import OpticalForm from '@/components/OpticalForm';
@@ -230,7 +231,7 @@ export default function AnswerKeysPage() {
         }
 
         try {
-            const res = await fetch('/api/extract-answer-keys', { method: 'POST', body: fd });
+            const res = await apiFetch('/api/extract-answer-keys', { method: 'POST', body: fd });
             const json = await res.json();
             if (!res.ok) {
                 setImportError(json.error || 'Bir hata oluştu.');
