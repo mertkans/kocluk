@@ -125,7 +125,7 @@ function Header() {
                         )}
                     </ul>
                     <div className="ml-4 flex items-center gap-4 border-l border-border-strong pl-5">
-                        <span className="max-w-[120px] truncate max-[1365px]:hidden" title={profile.name}>{profile.name}</span>
+                        <span className={`truncate ${menu.length > 5 ? 'max-w-[120px] max-[1365px]:hidden' : 'max-w-[170px]'}`} title={profile.name}>{profile.name}</span>
                         <button type="button" onClick={signOut} className="link whitespace-nowrap">Çıkış yap</button>
                     </div>
                 </nav>
