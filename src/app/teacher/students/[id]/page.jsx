@@ -319,6 +319,7 @@ export default function StudentDetailPage() {
                     <>
                         {!editing && <LinkButton onClick={startEditing}>Bilgileri düzenle</LinkButton>}
                         <LinkButton href={`/teacher/students/${id}/lessons`}>Ders ve ödemeler</LinkButton>
+                        <LinkButton href={`/teacher/mistakes/${id}`}>Hata defteri</LinkButton>
                     </>
                 }
             >

@@ -18,6 +18,7 @@ const MENUS = {
         { href: '/teacher/agenda', label: 'Ajanda' },
         { href: '/teacher/students', label: 'Öğrenciler' },
         { href: '/teacher/assignments', label: 'Ödevler' },
+        { href: '/teacher/mistakes', label: 'Hata Defteri' },
         { href: '/teacher/payments', label: 'Ödemeler' },
         {
             label: 'Tanımlar',
@@ -30,6 +31,7 @@ const MENUS = {
     ],
     student: [
         { href: '/student', label: 'Ödevlerim', exact: true, also: '/student/assignments' },
+        { href: '/student/mistakes', label: 'Hata Defterim' },
         { href: '/student/agenda', label: 'Ajandam' },
     ],
 };
@@ -64,7 +66,7 @@ function Dropdown({ item, pathname }) {
                 type="button"
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
-                className={`flex items-center gap-1 px-[14px] py-3 ${linkColor(isCurrent(item, pathname))}`}
+                className={`flex items-center gap-1 px-[9px] py-3 whitespace-nowrap ${linkColor(isCurrent(item, pathname))}`}
             >
                 {item.label}
                 <Icon name="down" size={18} />
@@ -114,7 +116,7 @@ function Header() {
                                     <Link
                                         href={item.href}
                                         aria-current={isCurrent(item, pathname) ? 'page' : undefined}
-                                        className={`block px-[14px] py-3 ${linkColor(isCurrent(item, pathname))}`}
+                                        className={`block px-[9px] py-3 whitespace-nowrap ${linkColor(isCurrent(item, pathname))}`}
                                     >
                                         {item.label}
                                     </Link>
@@ -123,7 +125,7 @@ function Header() {
                         )}
                     </ul>
                     <div className="ml-4 flex items-center gap-4 border-l border-border-strong pl-5">
-                        <span className="max-w-[170px] truncate" title={profile.name}>{profile.name}</span>
+                        <span className="max-w-[120px] truncate max-[1365px]:hidden" title={profile.name}>{profile.name}</span>
                         <button type="button" onClick={signOut} className="link whitespace-nowrap">Çıkış yap</button>
                     </div>
                 </nav>

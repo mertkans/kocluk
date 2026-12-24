@@ -30,7 +30,9 @@ export async function deletePhoto(key) {
     if (!res.ok && res.status !== 404) throw new Error(`R2 silme: ${res.status}`);
 }
 
-export async function signedPhotoUrl(key, seconds = 3600) {
-    const signed = await client.sign(`${urlFor(key)}?X-Amz-Expires=${seconds}`, { aws: { signQuery: true } });
+// İmza saati saat başına yuvarlanır: aynı saat içinde aynı bağlantı çıkar, tarayıcı fotoğrafı yeniden indirmez.
+export async function signedPhotoUrl(key) {
+    const datetime = `${new Date().toISOString().slice(0, 13).replace(/-/g, '')}0000Z`;
+    const signed = await client.sign(`${urlFor(key)}?X-Amz-Expires=7200`, { aws: { signQuery: true, datetime } });
     return signed.url;
 }

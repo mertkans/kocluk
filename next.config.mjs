@@ -5,11 +5,15 @@ const supabaseOrigin = URL.canParse(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')
   ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin
   : 'https://*.supabase.co';
 
+// Hata defteri fotoğrafları kendi R2 adresimizden, süreli bağlantıyla yüklenir. (R2_ENDPOINT yalnız yerel denemede)
+const photoOrigin = process.env.R2_ENDPOINT
+  || (process.env.R2_ACCOUNT_ID ? `https://${process.env.R2_ACCOUNT_ID.trim()}.r2.cloudflarestorage.com` : '');
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' blob: data:",
+  `img-src 'self' blob: data: ${photoOrigin}`.trim(),
   "font-src 'self'",
   `connect-src 'self' ${supabaseOrigin} ${supabaseOrigin.replace(/^http/, 'ws')}`,
   "object-src 'none'",
