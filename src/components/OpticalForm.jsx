@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import Icon from '@/components/Icon';
+import { Button } from '@/components/ui';
 
 const ALL_OPTIONS = ['A', 'B', 'C', 'D', 'E'];
 
@@ -37,53 +39,37 @@ function TopicDropdown({ topics, selectedTopicId, onChange, onAddTopic }) {
         <div ref={ref} className="relative">
             <button
                 type="button"
+                aria-expanded={open}
                 onClick={() => setOpen(!open)}
-                className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition-all max-w-[120px] sm:max-w-[160px] truncate ${
-                    selectedTopic
-                        ? 'bg-violet-50 text-violet-700 border border-violet-200'
-                        : 'bg-gray-50 text-gray-400 border border-gray-200 hover:border-gray-300'
-                }`}
+                className={`flex max-w-[200px] items-center gap-1 py-1 text-caption hover:text-brand-text ${selectedTopic ? 'text-ink' : 'text-body'}`}
                 title={selectedTopic?.name || 'Konu seç'}
             >
-                <span className="truncate">{selectedTopic?.name || 'Konu'}</span>
-                <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                </svg>
+                <span className="truncate">{selectedTopic?.name || 'Konu seç'}</span>
+                <Icon name="down" size={16} />
             </button>
 
             {open && (
-                <div className="absolute right-0 top-full mt-1 w-52 bg-white rounded-xl border border-gray-200 shadow-xl z-50 overflow-hidden">
-                    <div className="max-h-48 overflow-y-auto">
-                        {/* Konu yok seçeneği */}
-                        <button
-                            type="button"
-                            onClick={() => { onChange(null); setOpen(false); }}
-                            className={`w-full text-left px-3 py-2 text-xs hover:bg-gray-50 transition-all ${
-                                !selectedTopicId ? 'text-blue-600 font-semibold bg-blue-50/50' : 'text-gray-400'
-                            }`}
-                        >
-                            — Konu yok
+                <div className="absolute top-full left-0 z-40 mt-1 w-64 bg-surface-raised shadow-md sm:right-0 sm:left-auto">
+                    <div className="max-h-56 overflow-y-auto py-2">
+                        <button type="button" onClick={() => { onChange(null); setOpen(false); }} className="block w-full px-4 py-2 text-left hover:bg-cream">
+                            Konu yok
                         </button>
                         {topics.map((t) => (
                             <button
                                 key={t.id}
                                 type="button"
                                 onClick={() => { onChange(t.id); setOpen(false); }}
-                                className={`w-full text-left px-3 py-2 text-xs hover:bg-gray-50 transition-all ${
-                                    t.id === selectedTopicId
-                                        ? 'text-violet-700 font-semibold bg-violet-50/50'
-                                        : 'text-gray-700'
-                                }`}
+                                className={`flex w-full items-center justify-between gap-2 px-4 py-2 text-left text-ink hover:bg-cream ${t.id === selectedTopicId ? 'bg-cream' : ''}`}
                             >
                                 {t.name}
+                                {t.id === selectedTopicId && <Icon name="check" size={16} />}
                             </button>
                         ))}
                     </div>
 
-                    {/* Yeni konu ekle */}
-                    <div className="border-t border-gray-100">
+                    <div className="border-t border-border px-4 py-3">
                         {addMode ? (
-                            <div className="p-2 flex gap-1">
+                            <div className="flex items-center gap-3">
                                 <input
                                     type="text"
                                     value={newName}
@@ -93,25 +79,14 @@ function TopicDropdown({ topics, selectedTopicId, onChange, onAddTopic }) {
                                         if (e.key === 'Escape') setAddMode(false);
                                     }}
                                     autoFocus
-                                    placeholder="Konu adı..."
-                                    className="flex-1 px-2 py-1 text-xs rounded-lg border border-gray-200 focus:border-violet-400 outline-none"
+                                    aria-label="Yeni konu adı"
+                                    placeholder="Konu adı"
+                                    className="field min-w-0 flex-1"
                                 />
-                                <button
-                                    type="button"
-                                    onClick={handleAdd}
-                                    className="px-2 py-1 bg-violet-600 text-white text-xs font-semibold rounded-lg hover:bg-violet-700"
-                                >
-                                    Ekle
-                                </button>
+                                <button type="button" onClick={handleAdd} className="link">Ekle</button>
                             </div>
                         ) : (
-                            <button
-                                type="button"
-                                onClick={() => setAddMode(true)}
-                                className="w-full text-left px-3 py-2 text-xs text-violet-600 font-medium hover:bg-violet-50 transition-all"
-                            >
-                                ➕ Yeni konu ekle...
-                            </button>
+                            <button type="button" onClick={() => setAddMode(true)} className="link">Yeni konu ekle</button>
                         )}
                     </div>
                 </div>
@@ -187,189 +162,106 @@ export default function OpticalForm({
         ? Object.values(questionTopics).filter(Boolean).length
         : 0;
 
+    const bubbleClass = (option, qNumber) => {
+        const isSelected = answers[qNumber] === option;
+        const qFeedback = feedback[qNumber];
+        if (isSelected && qFeedback === 'correct') return 'border-success-text bg-success-text text-on-brand';
+        if (isSelected && qFeedback === 'incorrect') return 'border-error-text bg-error-text text-on-brand';
+        if (isSelected) return 'border-ink bg-ink text-on-brand';
+        if (readOnly && qFeedback && qFeedback !== 'correct' && answerKey[qNumber] === option) return 'border-2 border-success-text text-success-text font-semibold';
+        if (readOnly) return 'border-border-strong text-muted';
+        return 'border-subtle text-ink hover:border-ink hover:bg-cream';
+    };
+
+    const feedbackLabel = {
+        correct: <span className="text-success-text">Doğru</span>,
+        incorrect: <span className="text-error-text">Yanlış</span>,
+        empty: <span>Boş</span>,
+    };
+
+    // Konu seçimi yoksa sorular, basılı optik formdaki gibi iki sütuna akar.
+    const twoColumns = !showTopics && questionCount > 10;
+
     return (
-        <div className="w-full max-w-3xl mx-auto">
-            {/* Üst Bilgi */}
-            <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div>
-                    <h2 className="text-lg sm:text-xl font-bold text-gray-800">
-                        {mode === 'teacher' ? '🔑 Cevap Anahtarı' : '📝 Optik Form'}
-                    </h2>
-                    <p className="text-gray-400 text-xs mt-0.5">
-                        {questionCount} soru · {optionCount} şık
+        <div className="w-full">
+            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                <h3 className="text-title-sm capitalize">{mode === 'teacher' ? 'Cevap anahtarı' : 'Optik form'}</h3>
+                {!readOnly && (
+                    <p>
+                        {questionCount} sorudan <span className="text-ink tabular-nums">{answeredCount}</span> işaretli
+                        {showTopics && <>, <span className="text-ink tabular-nums">{topicAssignedCount}</span> sorunun konusu belli</>}
                     </p>
-                </div>
-                <div className="flex items-center gap-2 text-sm">
-                    {!readOnly && (
-                        <div className="bg-blue-50 text-blue-700 px-3 py-1 rounded-full font-medium">
-                            {answeredCount}/{questionCount} yanıtlandı
-                        </div>
-                    )}
-                    {showTopics && !readOnly && (
-                        <div className="bg-violet-50 text-violet-700 px-3 py-1 rounded-full font-medium">
-                            {topicAssignedCount}/{questionCount} konu
-                        </div>
-                    )}
-                </div>
+                )}
             </div>
 
-            {/* Tümüne Ata */}
             {showTopics && !readOnly && topics.length > 0 && (
-                <div className="mb-3 flex items-center gap-2" ref={bulkRef}>
-                    <span className="text-xs text-gray-500 font-medium">📎 Tümüne Ata:</span>
-                    <div className="relative">
-                        <button
-                            type="button"
-                            onClick={() => setBulkTopicOpen(!bulkTopicOpen)}
-                            className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-violet-100 text-violet-700 border border-violet-200 hover:bg-violet-200 transition-all"
-                        >
-                            Konu seç ve tümüne uygula
-                            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                            </svg>
-                        </button>
-                        {bulkTopicOpen && (
-                            <div className="absolute left-0 top-full mt-1 w-52 bg-white rounded-xl border border-gray-200 shadow-xl z-50 overflow-hidden">
-                                <div className="max-h-48 overflow-y-auto">
-                                    <button
-                                        type="button"
-                                        onClick={() => handleBulkAssign(null)}
-                                        className="w-full text-left px-3 py-2 text-xs text-gray-400 hover:bg-gray-50 transition-all"
-                                    >
-                                        — Tüm konuları kaldır
-                                    </button>
-                                    {topics.map((t) => (
-                                        <button
-                                            key={t.id}
-                                            type="button"
-                                            onClick={() => handleBulkAssign(t.id)}
-                                            className="w-full text-left px-3 py-2 text-xs text-gray-700 hover:bg-violet-50 hover:text-violet-700 transition-all"
-                                        >
-                                            {t.name}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
+                <div className="relative mb-4 inline-block" ref={bulkRef}>
+                    <button type="button" aria-expanded={bulkTopicOpen} onClick={() => setBulkTopicOpen(!bulkTopicOpen)} className="link inline-flex items-center gap-1">
+                        Tüm sorulara aynı konuyu ver
+                        <Icon name="down" size={16} />
+                    </button>
+                    {bulkTopicOpen && (
+                        <div className="absolute top-full left-0 z-40 mt-1 max-h-60 w-64 overflow-y-auto bg-surface-raised py-2 shadow-md">
+                            <button type="button" onClick={() => handleBulkAssign(null)} className="block w-full px-4 py-2 text-left hover:bg-cream">
+                                Konuları kaldır
+                            </button>
+                            {topics.map((t) => (
+                                <button key={t.id} type="button" onClick={() => handleBulkAssign(t.id)} className="block w-full px-4 py-2 text-left text-ink hover:bg-cream">
+                                    {t.name}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                 </div>
             )}
 
-            {/* Sorular */}
-            <div className="space-y-1.5">
-                {Array.from({ length: questionCount }, (_, i) => i + 1).map((qNumber) => {
-                    const selectedOption = answers[qNumber];
-                    const qFeedback = feedback[qNumber];
-                    const correctAnswer = answerKey[qNumber];
-
-                    let rowBg = 'bg-white hover:bg-gray-50';
-                    let borderClass = 'border-l-4 border-transparent';
-                    if (qFeedback === 'correct') {
-                        rowBg = 'bg-emerald-50/60';
-                        borderClass = 'border-l-4 border-emerald-500';
-                    } else if (qFeedback === 'incorrect') {
-                        rowBg = 'bg-red-50/60';
-                        borderClass = 'border-l-4 border-red-500';
-                    } else if (qFeedback === 'empty') {
-                        rowBg = 'bg-amber-50/40';
-                        borderClass = 'border-l-4 border-amber-400';
-                    }
-
-                    return (
-                        <div
-                            key={qNumber}
-                            className={`flex items-center px-3 py-2.5 sm:py-3 rounded-lg transition-all duration-200 ${rowBg} ${borderClass}`}
-                        >
-                            <span className="w-7 sm:w-8 font-bold text-gray-500 text-sm tabular-nums">
-                                {qNumber}.
-                            </span>
-
-                            <div className="flex flex-1 justify-between sm:justify-start sm:gap-3 ml-1 sm:ml-3">
-                                {currentOptions.map((option) => {
-                                    const isSelected = selectedOption === option;
-                                    const isCorrectAnswer = readOnly && qFeedback === 'incorrect' && correctAnswer === option;
-
-                                    let btnClass =
-                                        'bg-white text-gray-500 border-2 border-gray-200 hover:border-blue-400 hover:text-blue-600';
-
-                                    if (isSelected && !readOnly) {
-                                        btnClass =
-                                            'bg-blue-600 text-white shadow-md ring-2 ring-blue-200 ring-offset-1 scale-105';
-                                    } else if (readOnly && isSelected && qFeedback === 'correct') {
-                                        btnClass =
-                                            'bg-emerald-500 text-white ring-2 ring-emerald-200 ring-offset-1';
-                                    } else if (readOnly && isSelected && qFeedback === 'incorrect') {
-                                        btnClass =
-                                            'bg-red-500 text-white ring-2 ring-red-200 ring-offset-1';
-                                    } else if (isCorrectAnswer) {
-                                        btnClass =
-                                            'bg-emerald-100 text-emerald-700 border-2 border-emerald-400 ring-1 ring-emerald-300';
-                                    } else if (readOnly && isSelected && !qFeedback) {
-                                        btnClass =
-                                            'bg-blue-600 text-white ring-2 ring-blue-200 ring-offset-1 cursor-default';
-                                    } else if (readOnly) {
-                                        btnClass = 'bg-gray-100 text-gray-300 border-2 border-gray-100 cursor-default';
-                                    }
-
-                                    return (
-                                        <button
-                                            key={option}
-                                            onClick={() => handleSelect(qNumber, option)}
-                                            disabled={readOnly}
-                                            className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full font-semibold text-xs sm:text-sm flex items-center justify-center transition-all duration-150 focus:outline-none touch-manipulation ${btnClass}`}
-                                        >
-                                            {option}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-
-                            {/* Konu dropdown (sadece teacher modunda ve showTopics aktifken) */}
-                            {showTopics && !readOnly && (
-                                <div className="ml-2 shrink-0">
-                                    <TopicDropdown
-                                        topics={topics}
-                                        selectedTopicId={questionTopics[qNumber] || null}
-                                        onChange={(topicId) => onQuestionTopicChange?.(qNumber, topicId)}
-                                        onAddTopic={(name) => onAddTopic?.(name)}
-                                    />
-                                </div>
-                            )}
-
-                            {/* Konu gösterimi (read-only modda) */}
-                            {showTopics && readOnly && questionTopics[qNumber] && (
-                                <span className="ml-2 shrink-0 px-2 py-1 bg-violet-50 text-violet-600 text-xs font-medium rounded-lg truncate max-w-[120px]">
-                                    {topics.find((t) => t.id === questionTopics[qNumber])?.name || ''}
-                                </span>
-                            )}
-
-                            {/* Geri bildirim ikonu */}
-                            {qFeedback && (
-                                <span className="ml-2 text-lg">
-                                    {qFeedback === 'correct' && '✅'}
-                                    {qFeedback === 'incorrect' && '❌'}
-                                    {qFeedback === 'empty' && '➖'}
-                                </span>
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
-
-            {/* Gönder butonu */}
-            {!hideSubmit && !readOnly && (
-                <div className="mt-6 sticky bottom-4 z-10">
-                    <button
-                        onClick={handleSubmit}
-                        disabled={submitDisabled || answeredCount === 0}
-                        className="w-full py-3.5 bg-gray-900 text-white font-semibold rounded-xl shadow-lg hover:bg-gray-800 active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            <ol className={twoColumns ? 'gap-x-12 md:columns-2' : ''}>
+                {Array.from({ length: questionCount }, (_, i) => i + 1).map((qNumber) => (
+                    <li
+                        key={qNumber}
+                        className={`flex break-inside-avoid flex-wrap items-center gap-x-2 gap-y-2 py-1.5 sm:gap-x-4 ${qNumber % 5 === 0 && qNumber < questionCount ? 'mb-2 border-b border-border-strong pb-3' : ''}`}
                     >
-                        {submitLabel ||
-                            (mode === 'teacher'
-                                ? `✅ Cevap Anahtarını Kaydet (${answeredCount}/${questionCount})`
-                                : `📤 Cevaplarımı Gönder (${answeredCount}/${questionCount})`)}
-                    </button>
-                </div>
+                        <span className="w-6 text-right sm:w-7 font-display text-ink tabular-nums">{qNumber}</span>
+
+                        <div role="group" aria-label={`${qNumber}. soru`} className="flex gap-1.5 sm:gap-2">
+                            {currentOptions.map((option) => (
+                                <button
+                                    key={option}
+                                    type="button"
+                                    onClick={() => handleSelect(qNumber, option)}
+                                    disabled={readOnly}
+                                    aria-pressed={answers[qNumber] === option}
+                                    className={`flex ${readOnly ? 'h-9 w-9 sm:h-10 sm:w-10' : 'h-10 w-10'} touch-manipulation items-center justify-center rounded-full border font-display text-[16px] leading-none ${bubbleClass(option, qNumber)}`}
+                                >
+                                    {option}
+                                </button>
+                            ))}
+                        </div>
+
+                        {showTopics && !readOnly && (
+                            <div className="ml-10 sm:ml-auto">
+                                <TopicDropdown
+                                    topics={topics}
+                                    selectedTopicId={questionTopics[qNumber] || null}
+                                    onChange={(topicId) => onQuestionTopicChange?.(qNumber, topicId)}
+                                    onAddTopic={(name) => onAddTopic?.(name)}
+                                />
+                            </div>
+                        )}
+
+                        {showTopics && readOnly && questionTopics[qNumber] && (
+                            <span className="text-caption">{topics.find((t) => t.id === questionTopics[qNumber])?.name || ''}</span>
+                        )}
+
+                        {feedback[qNumber] && <span className="text-caption">{feedbackLabel[feedback[qNumber]]}</span>}
+                    </li>
+                ))}
+            </ol>
+
+            {!hideSubmit && !readOnly && (
+                <Button onClick={handleSubmit} disabled={submitDisabled || answeredCount === 0} className="mt-6">
+                    {submitLabel || (mode === 'teacher' ? 'Cevap anahtarını kaydet' : 'Cevaplarımı gönder')}
+                </Button>
             )}
         </div>
     );

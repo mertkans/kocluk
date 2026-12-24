@@ -2,6 +2,7 @@
 
 import { useAuth } from '@/context/AuthProvider';
 import { useEffect } from 'react';
+import { Loading } from '@/components/ui';
 
 export default function ProtectedRoute({ children, allowedRoles }) {
     const { user, profile, loading } = useAuth();
@@ -21,13 +22,7 @@ export default function ProtectedRoute({ children, allowedRoles }) {
         }
     }, [user, profile, loading, allowedRoles]);
 
-    if (loading) {
-        return (
-            <div className="min-h-screen flex items-center justify-center">
-                <div className="animate-pulse text-gray-400 text-lg">Yükleniyor...</div>
-            </div>
-        );
-    }
+    if (loading) return <Loading />;
 
     if (!user || !profile) return null;
 

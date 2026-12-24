@@ -3,6 +3,7 @@
 import { useAuth } from '@/context/AuthProvider';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { Loading } from '@/components/ui';
 
 export default function Home() {
   const { profile, loading } = useAuth();
@@ -20,9 +21,5 @@ export default function Home() {
     else if (profile.role === 'student') router.replace('/student');
   }, [profile, loading, router]);
 
-  return (
-    <div className="min-h-screen flex items-center justify-center">
-      <div className="animate-pulse text-gray-400 text-lg">Yükleniyor...</div>
-    </div>
-  );
+  return <Loading />;
 }

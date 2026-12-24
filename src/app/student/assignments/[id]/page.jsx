@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthProvider';
 import { supabase } from '@/lib/supabaseClient';
 import OpticalForm from '@/components/OpticalForm';
+import { Button, Loading, Page, PageTitle, Panel, ResultBar, Score, scoreColor, Section } from '@/components/ui';
 import { evaluateSubmission, evaluateMultiTestSubmission, getAssignmentTests } from '@/lib/evaluate';
 
 export default function StudentAssignmentPage() {
@@ -165,138 +166,88 @@ export default function StudentAssignmentPage() {
         }));
     };
 
-    if (loading || !assignment) {
-        return (
-            <div className="flex items-center justify-center h-64">
-                <div className="animate-pulse text-gray-400">Yükleniyor...</div>
-            </div>
-        );
-    }
+    if (loading || !assignment) return <Loading />;
 
     const isSubmitted = !!submission;
     const totalQuestions = tests.reduce((sum, t) => sum + (Object.keys(t.answer_key || {}).length || t.question_count), 0);
     const totalAnswered = Object.values(answersMap).reduce((sum, a) => sum + Object.keys(a || {}).length, 0);
 
     return (
-        <div className="max-w-2xl mx-auto space-y-6">
-            <div>
-                <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{assignment.title}</h1>
-                <p className="text-sm text-gray-400 mt-0.5">
-                    {tests.length > 1 ? `${tests.length} test · ` : ''}{totalQuestions} soru
-                </p>
-            </div>
+        <Page narrow>
+            <PageTitle
+                titleCase={false}
+                back={{ href: '/student', label: 'Ödevlerim' }}
+                lead={`${tests.length > 1 ? `${tests.length} test, ` : ''}${totalQuestions} soru`}
+            >
+                {assignment.title}
+            </PageTitle>
 
-            {/* Genel Skor Kartı */}
             {isSubmitted && overallScore && (
-                <div className={`rounded-2xl p-5 border ${overallScore.percentage >= 70 ? 'bg-emerald-50 border-emerald-100' :
-                        overallScore.percentage >= 40 ? 'bg-amber-50 border-amber-100' : 'bg-red-50 border-red-100'
-                    }`}>
-                    <div className="text-center">
-                        <div className={`text-5xl font-black ${overallScore.percentage >= 70 ? 'text-emerald-600' :
-                                overallScore.percentage >= 40 ? 'text-amber-600' : 'text-red-600'
-                            }`}>
-                            %{overallScore.percentage}
-                        </div>
-                        <p className="text-sm mt-2">
-                            <span className="text-emerald-600 font-semibold">{overallScore.correct} doğru</span>
-                            <span className="text-gray-300 mx-2">·</span>
-                            <span className="text-red-600 font-semibold">{overallScore.incorrect} yanlış</span>
-                            {overallScore.empty > 0 && (
-                                <>
-                                    <span className="text-gray-300 mx-2">·</span>
-                                    <span className="text-gray-500 font-semibold">{overallScore.empty} boş</span>
-                                </>
-                            )}
-                        </p>
-                        {tests.length > 1 && (
-                            <p className="text-xs text-gray-400 mt-1">{tests.length} testin toplamı</p>
-                        )}
-                    </div>
-                </div>
+                <Section title="Sonucunuz">
+                    <Panel>
+                        <p className={`mb-4 font-display text-[52px] leading-[60px] font-semibold ${scoreColor(overallScore.percentage)}`}>%{overallScore.percentage}</p>
+                        <ResultBar correct={overallScore.correct} incorrect={overallScore.incorrect} empty={overallScore.empty} />
+                    </Panel>
+
+                    {perTestScores.length > 1 && (
+                        <table className="tbl mt-4">
+                            <thead>
+                                <tr>
+                                    <th>Test</th>
+                                    <th className="num">Sonuç</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {perTestScores.map((pt) => (
+                                    <tr key={pt.testId}>
+                                        <td className="text-ink [overflow-wrap:anywhere]">{pt.testName}</td>
+                                        <td className="num"><Score score={pt.score} /></td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    )}
+                </Section>
             )}
 
-            {/* Test bazlı skor kartları (çoklu test varsa) */}
-            {isSubmitted && perTestScores.length > 1 && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {perTestScores.map((pt) => (
-                        <div
-                            key={pt.testId}
-                            className={`rounded-xl p-3 border text-center ${pt.score.percentage >= 70 ? 'bg-emerald-50/60 border-emerald-100' :
-                                pt.score.percentage >= 40 ? 'bg-amber-50/60 border-amber-100' : 'bg-red-50/60 border-red-100'
-                                }`}
-                        >
-                            <p className="text-xs font-medium text-gray-600 truncate">{pt.testName}</p>
-                            <p className={`text-xl font-black mt-1 ${pt.score.percentage >= 70 ? 'text-emerald-600' :
-                                pt.score.percentage >= 40 ? 'text-amber-600' : 'text-red-600'
-                                }`}>
-                                %{pt.score.percentage}
-                            </p>
-                            <p className="text-[10px] text-gray-400 mt-0.5">
-                                {pt.score.correct}D / {pt.score.incorrect}Y
-                            </p>
-                        </div>
-                    ))}
-                </div>
-            )}
-
-            {/* Testler — Alt Alta */}
             {tests.map((test, index) => (
-                <div key={test.id} className="space-y-3">
-                    {/* Test Başlığı (çoklu test varsa) */}
+                <section key={test.id}>
                     {tests.length > 1 && (
-                        <div className="flex items-center gap-3">
-                            <div className="shrink-0 w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center shadow-sm">
-                                <span className="text-white text-xs font-bold">{index + 1}</span>
-                            </div>
-                            <div>
-                                <h2 className="text-base font-bold text-gray-800">{test.name || `Test ${index + 1}`}</h2>
-                                <p className="text-xs text-gray-400">
-                                    {test.question_count} soru · {test.option_count} şık
-                                </p>
-                            </div>
+                        <div className="mb-4">
+                            <h2 className="text-title [overflow-wrap:anywhere]">{test.name || `Test ${index + 1}`}</h2>
+                            <p>{test.question_count} soru, {test.option_count} şık</p>
                         </div>
                     )}
-
-                    {/* Optik Form */}
-                    <div className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-6 shadow-sm">
+                    <Panel className="px-4! sm:px-10!">
                         <OpticalForm
                             questionCount={test.question_count}
                             optionCount={test.option_count}
                             mode="student"
-                            initialAnswers={isSubmitted ? (answersMap[test.id] || {}) : (answersMap[test.id] || {})}
+                            initialAnswers={answersMap[test.id] || {}}
                             readOnly={isSubmitted}
                             feedback={feedbackMap[test.id] || {}}
                             answerKey={isSubmitted ? test.answer_key : {}}
                             onChange={(answers) => handleTestAnswersChange(test.id, answers)}
                             hideSubmit={true}
                         />
-                    </div>
-                </div>
+                    </Panel>
+                </section>
             ))}
 
-            {/* Gönder Butonu (tüm testler için tek buton) */}
             {!isSubmitted && (
-                <div className="sticky bottom-4 z-10">
-                    <button
-                        onClick={handleSubmit}
-                        disabled={submitting || totalAnswered === 0}
-                        className="w-full py-3.5 bg-gray-900 text-white font-semibold rounded-xl shadow-lg hover:bg-gray-800 active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                        {submitting
-                            ? 'Gönderiliyor...'
-                            : `📤 Tüm Cevaplarımı Gönder (${totalAnswered}/${totalQuestions})`}
-                    </button>
+                <div className="sticky bottom-0 z-10 flex items-center justify-between gap-4 border-t border-ink bg-surface-raised px-4 py-4 sm:px-10">
+                    <p><span className="text-ink tabular-nums">{totalAnswered} / {totalQuestions}</span><span className="max-sm:sr-only"> soru işaretli</span></p>
+                    <Button onClick={handleSubmit} disabled={submitting || totalAnswered === 0}>
+                        {submitting ? 'Gönderiliyor…' : 'Cevaplarımı gönder'}
+                    </Button>
                 </div>
             )}
 
             {submitting && (
-                <div className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50">
-                    <div className="bg-white rounded-2xl p-6 shadow-xl text-center">
-                        <div className="animate-spin w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full mx-auto" />
-                        <p className="text-sm text-gray-600 mt-3">Cevaplarınız gönderiliyor...</p>
-                    </div>
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4">
+                    <p role="status" className="bg-surface-raised px-10 py-8 text-ink">Cevaplarınız gönderiliyor…</p>
                 </div>
             )}
-        </div>
+        </Page>
     );
 }

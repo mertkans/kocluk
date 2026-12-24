@@ -84,20 +84,15 @@ export default function AuthProvider({ children }) {
     return (
         <AuthContext.Provider value={{ user, profile, loading, signOut }}>
             {!supabase && !loading ? (
-                <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-                    <div className="bg-white p-8 rounded-2xl shadow-xl max-w-md w-full border border-red-100">
-                        <h2 className="text-xl font-bold text-gray-900 text-center mb-2">Yapılandırma Hatası</h2>
-                        <p className="text-gray-500 text-center text-sm mb-6">
-                            Supabase bağlantısı kurulamadı. Lütfen Vercel panelinden <b>Environment Variables</b> ayarlarınızı kontrol edin.
-                        </p>
-                        <div className="bg-amber-50 p-4 rounded-xl border border-amber-100 text-xs text-amber-700 space-y-2">
-                            <p><b>Gereken Değişkenler:</b></p>
-                            <ul className="list-disc list-inside opacity-80">
-                                <li>NEXT_PUBLIC_SUPABASE_URL</li>
-                                <li>NEXT_PUBLIC_SUPABASE_ANON_KEY</li>
-                            </ul>
-                        </div>
-                    </div>
+                <div className="mx-auto max-w-[640px] px-6 py-20">
+                    <h1 className="text-page">Site ayarları eksik</h1>
+                    <p className="mt-4">
+                        Veritabanı bağlantısı kurulamadı. Vercel panelindeki Environment Variables sayfasında şu iki değerin tanımlı olduğunu kontrol edin:
+                    </p>
+                    <ul className="mt-4 list-disc pl-6 text-ink">
+                        <li>NEXT_PUBLIC_SUPABASE_URL</li>
+                        <li>NEXT_PUBLIC_SUPABASE_ANON_KEY</li>
+                    </ul>
                 </div>
             ) : children}
         </AuthContext.Provider>

@@ -1,16 +1,17 @@
 'use client';
 
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/context/AuthProvider';
 import { supabase } from '@/lib/supabaseClient';
+import Icon from '@/components/Icon';
 import OpticalForm from '@/components/OpticalForm';
+import { Button, Choice, ConfirmDialog, Dialog, DialogActions, Empty, Field, LinkButton, Loading, Notice, Page, PageTitle } from '@/components/ui';
 
 // ─── Yardımcı: dolu cevap sayısı ────────────────────────────────────────────
 const answeredCount = (ak) => Object.values(ak || {}).filter(Boolean).length;
 
 // ─── Dosya yükleme alanı bileşeni ───────────────────────────────────────────
 function DropZone({ file, onFile }) {
-    const inputRef = useRef(null);
     const [dragging, setDragging] = useState(false);
 
     const handleDrop = (e) => {
@@ -21,141 +22,83 @@ function DropZone({ file, onFile }) {
     };
 
     return (
-        <div
+        <label
             onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
             onDrop={handleDrop}
-            onClick={() => inputRef.current?.click()}
-            className={`relative flex flex-col items-center justify-center gap-2 border-2 border-dashed rounded-2xl p-8 cursor-pointer transition-all ${
-                dragging
-                    ? 'border-blue-400 bg-blue-50'
-                    : file
-                        ? 'border-emerald-400 bg-emerald-50'
-                        : 'border-gray-200 hover:border-blue-300 hover:bg-blue-50/40'
-            }`}
+            className={`block cursor-pointer border border-dashed border-subtle px-5 py-6 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink hover:bg-cream ${dragging ? 'bg-cream' : ''}`}
         >
             <input
-                ref={inputRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
-                className="hidden"
+                className="sr-only"
                 onChange={(e) => e.target.files[0] && onFile(e.target.files[0])}
             />
             {file ? (
                 <>
-                    <span className="text-3xl">✅</span>
-                    <p className="text-sm font-semibold text-emerald-700">{file.name}</p>
-                    <p className="text-xs text-emerald-500">
-                        {(file.size / 1024).toFixed(0)} KB · Değiştirmek için tıklayın
-                    </p>
+                    <span className="block text-ink [overflow-wrap:anywhere]">{file.name}</span>
+                    <span className="block text-caption">{(file.size / 1024).toFixed(0)} KB. Değiştirmek için tıklayın.</span>
                 </>
             ) : (
                 <>
-                    <span className="text-3xl">📎</span>
-                    <p className="text-sm font-semibold text-gray-600">Dosyayı buraya sürükleyin</p>
-                    <p className="text-xs text-gray-400">veya seçmek için tıklayın</p>
-                    <p className="text-xs text-gray-300 mt-1">JPG · PNG · WEBP · PDF · maks. 10 MB</p>
+                    <span className="block text-ink">Dosyayı buraya sürükleyin ya da <span className="link">bilgisayarınızdan seçin</span></span>
+                    <span className="block text-caption">JPG, PNG, WEBP ya da PDF, en fazla 10 MB</span>
                 </>
             )}
-        </div>
+        </label>
     );
 }
 
-// ─── Kategori Accordion bileşeni ─────────────────────────────────────────────
+// ─── Bir kitabın testleri ────────────────────────────────────────────────────
 function CategoryGroup({ category, templates, openViewModal, openDeleteConfirm, deleting }) {
     const [expanded, setExpanded] = useState(true);
-    const totalTests = templates.length;
-    const totalFilled = templates.reduce((sum, t) => sum + answeredCount(t.answer_key), 0);
-    const totalQuestions = templates.reduce((sum, t) => sum + t.question_count, 0);
 
     return (
-        <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
-            {/* Kategori Başlığı */}
-            <button
-                onClick={() => setExpanded(!expanded)}
-                className="w-full flex items-center justify-between px-5 py-4 hover:bg-gray-50/60 transition-all group"
-            >
-                <div className="flex items-center gap-3 min-w-0">
-                    <div className="shrink-0 w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500 to-violet-600 flex items-center justify-center shadow-sm">
-                        <span className="text-white text-sm font-bold">📚</span>
-                    </div>
-                    <div className="text-left min-w-0">
-                        <p className="font-semibold text-gray-800 text-sm truncate group-hover:text-violet-700 transition-colors">
-                            {category}
-                        </p>
-                        <p className="text-xs text-gray-400 mt-0.5">
-                            {totalTests} test · {totalFilled}/{totalQuestions} toplam cevap
-                        </p>
-                    </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                    <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-full bg-violet-50 text-violet-700 text-xs font-bold">
-                        {totalTests}
-                    </span>
-                    <svg
-                        className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
-                        fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                    >
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                </div>
-            </button>
-
-            {/* Testler Listesi */}
+        <section>
+            <h2>
+                <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="flex w-full items-center gap-2 py-2 text-left">
+                    <Icon name={expanded ? 'down' : 'right'} size={22} className="-ml-1" />
+                    <span className="min-w-0 text-title-sm [overflow-wrap:anywhere]">{category}</span>
+                    <span className="ml-auto shrink-0 font-body text-body font-normal">{templates.length} test</span>
+                </button>
+            </h2>
             {expanded && (
-                <div className="border-t border-gray-50 divide-y divide-gray-50">
-                    {templates.map((t) => {
-                        const filled = answeredCount(t.answer_key);
-                        const pct = t.question_count > 0 ? Math.round((filled / t.question_count) * 100) : 0;
-                        const isDeleting = deleting === t.id;
-                        return (
-                            <div
-                                key={t.id}
-                                onClick={() => openViewModal(t)}
-                                className={`flex items-center gap-4 px-5 py-3.5 cursor-pointer hover:bg-blue-50/40 transition-all group/item ${isDeleting ? 'opacity-50 pointer-events-none' : ''}`}
-                            >
-                                <div className="shrink-0 w-7 h-7 rounded-lg bg-gray-100 flex items-center justify-center text-xs font-bold text-gray-500 group-hover/item:bg-blue-100 group-hover/item:text-blue-600 transition-colors">
-                                    🔑
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <p className="font-medium text-gray-700 text-sm truncate group-hover/item:text-blue-700 transition-colors">
-                                        {t.name}
-                                    </p>
-                                    <div className="flex items-center gap-3 mt-1">
-                                        <span className="text-xs text-gray-400">
-                                            {t.question_count} soru · {t.option_count} şık
-                                        </span>
-                                        <div className="flex items-center gap-1.5 flex-1 max-w-[120px]">
-                                            <div className="h-1 flex-1 bg-gray-100 rounded-full overflow-hidden">
-                                                <div
-                                                    className={`h-full rounded-full transition-all ${pct === 100 ? 'bg-emerald-500' : pct > 50 ? 'bg-amber-400' : 'bg-gray-300'}`}
-                                                    style={{ width: `${pct}%` }}
-                                                />
-                                            </div>
-                                            <span className="text-xs font-medium text-gray-500">{filled}/{t.question_count}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-2 shrink-0">
-                                    <span className="text-xs text-gray-300">
-                                        {new Date(t.created_at).toLocaleDateString('tr-TR')}
-                                    </span>
-                                    <button
-                                        onClick={(e) => openDeleteConfirm(e, t)}
-                                        className="p-1.5 rounded-lg hover:bg-red-50 text-gray-300 hover:text-red-500 transition-all opacity-0 group-hover/item:opacity-100"
-                                        title="Sil"
-                                    >
-                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                        </svg>
-                                    </button>
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
+                <table className="tbl mt-2">
+                    <thead>
+                        <tr>
+                            <th>Test</th>
+                            <th className="hidden sm:table-cell">İçerik</th>
+                            <th className="hidden md:table-cell">Eklenme</th>
+                            <th className="act"><span className="sr-only">İşlemler</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {templates.map((t) => {
+                            const missing = t.question_count - answeredCount(t.answer_key);
+                            const content = (
+                                <>
+                                    {t.question_count} soru, {t.option_count} şık
+                                    {missing > 0 && <span className="block text-caption text-error-text">{missing} cevap eksik</span>}
+                                </>
+                            );
+                            return (
+                                <tr key={t.id}>
+                                    <td>
+                                        <button type="button" onClick={() => openViewModal(t)} className="row-name text-left hover:text-brand-text">{t.name}</button>
+                                        <div className="text-caption sm:hidden">{content}</div>
+                                    </td>
+                                    <td className="hidden whitespace-nowrap sm:table-cell">{content}</td>
+                                    <td className="hidden whitespace-nowrap md:table-cell">{new Date(t.created_at).toLocaleDateString('tr-TR')}</td>
+                                    <td className="act">
+                                        <LinkButton onClick={(e) => openDeleteConfirm(e, t)} disabled={deleting === t.id}>{deleting === t.id ? 'Siliniyor…' : 'Sil'}</LinkButton>
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
             )}
-        </div>
+        </section>
     );
 }
 
@@ -177,7 +120,7 @@ export default function AnswerKeysPage() {
     const [manualFormStep, setManualFormStep] = useState('info');
     const [manualSaving, setManualSaving] = useState(false);
 
-    // AI import modalı
+    // Dosyadan ekleme penceresi
     const [showImportModal, setShowImportModal] = useState(false);
     const [importStep, setImportStep] = useState('upload'); // 'upload' | 'preview'
     const [importBookName, setImportBookName] = useState('');
@@ -231,7 +174,7 @@ export default function AnswerKeysPage() {
         return [...new Set(templates.map(t => t.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'));
     }, [templates]);
 
-    const filteredCategories = filterCategory === 'all' ? categories : categories.filter(c => c === filterCategory);
+    const filteredCategories = filterCategory === 'all' || !groupedTemplates[filterCategory] ? categories : categories.filter(c => c === filterCategory);
 
     // ── Manuel modal ──────────────────────────────────────────────────────────
     const openCreateModal = () => {
@@ -266,7 +209,7 @@ export default function AnswerKeysPage() {
         setManualSaving(false);
     };
 
-    // ── AI Import modal ───────────────────────────────────────────────────────
+    // ── Dosyadan ekleme ───────────────────────────────────────────────────────
     const openImportModal = () => {
         setImportBookName(''); setImportUnitName(''); setImportFile(null);
         setImporting(false); setImportError('');
@@ -336,90 +279,46 @@ export default function AnswerKeysPage() {
         setDeleting(null);
     };
 
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center h-64">
-                <div className="animate-pulse text-gray-400">Yükleniyor...</div>
-            </div>
-        );
-    }
+    if (loading) return <Loading />;
+
+    const bookSuggestions = (
+        <datalist id="category-suggestions">
+            {existingCategories.map((cat) => (
+                <option key={cat} value={cat} />
+            ))}
+        </datalist>
+    );
+    const importedNamePrefix = importUnitName ? `${importBookName} - ${importUnitName}` : importBookName;
 
     return (
-        <div className="max-w-4xl mx-auto space-y-6">
+        <Page>
+            <PageTitle
+                lead="Sık kullandığınız kitapların cevaplarını bir kez girin, ödev verirken listeden seçin."
+                actions={
+                    <>
+                        <LinkButton onClick={openCreateModal}>Elle gir</LinkButton>
+                        <Button onClick={openImportModal}>Dosyadan ekle</Button>
+                    </>
+                }
+            >
+                Cevap anahtarları
+            </PageTitle>
 
-            {/* ── Başlık ── */}
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900">🔑 Cevap Anahtarları</h1>
-                    <p className="text-sm text-gray-400 mt-1">
-                        Hazır cevap anahtarlarını yönetin, ödev verirken hızlıca seçin.
-                    </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                    <button
-                        onClick={openImportModal}
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-violet-600 text-white font-semibold rounded-xl shadow-sm hover:bg-violet-700 active:scale-[0.98] transition-all text-sm"
-                    >
-                        ✨ Dosyadan İçe Aktar
-                    </button>
-                    <button
-                        onClick={openCreateModal}
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-gray-900 text-white font-semibold rounded-xl shadow-sm hover:bg-gray-800 active:scale-[0.98] transition-all text-sm"
-                    >
-                        ➕ Manuel Ekle
-                    </button>
-                </div>
-            </div>
-
-            {/* ── Kategori filtre ── */}
             {categories.length > 1 && (
-                <div className="flex items-center gap-2 flex-wrap">
-                    <button
-                        onClick={() => setFilterCategory('all')}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                            filterCategory === 'all'
-                                ? 'bg-gray-900 text-white shadow-sm'
-                                : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-                        }`}
-                    >
-                        Tümü ({templates.length})
-                    </button>
-                    {categories.map((cat) => (
-                        <button
-                            key={cat}
-                            onClick={() => setFilterCategory(filterCategory === cat ? 'all' : cat)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                                filterCategory === cat
-                                    ? 'bg-violet-600 text-white shadow-sm'
-                                    : 'bg-violet-50 text-violet-600 hover:bg-violet-100'
-                            }`}
-                        >
-                            {cat} ({groupedTemplates[cat].length})
-                        </button>
-                    ))}
-                </div>
+                <Field label="Kitap" className="max-w-[420px]">
+                    <select value={groupedTemplates[filterCategory] ? filterCategory : 'all'} onChange={(e) => setFilterCategory(e.target.value)} className="field">
+                        <option value="all">Tüm kitaplar ({templates.length} test)</option>
+                        {categories.map((cat) => (
+                            <option key={cat} value={cat}>{cat} ({groupedTemplates[cat].length} test)</option>
+                        ))}
+                    </select>
+                </Field>
             )}
 
-            {/* ── Sıfır durum ── */}
             {templates.length === 0 ? (
-                <div className="bg-white rounded-xl border border-dashed border-gray-200 p-10 text-center">
-                    <div className="text-4xl mb-3">🔑</div>
-                    <p className="text-gray-500 font-medium">Henüz cevap anahtarı eklemediniz.</p>
-                    <p className="text-gray-400 text-sm mt-1">
-                        Kitap testleri gibi sık kullandığınız anahtarları buraya ekleyin.
-                    </p>
-                    <div className="flex items-center justify-center gap-3 mt-4">
-                        <button onClick={openImportModal} className="text-violet-600 font-medium text-sm hover:underline">
-                            ✨ Dosyadan içe aktar →
-                        </button>
-                        <span className="text-gray-300">|</span>
-                        <button onClick={openCreateModal} className="text-blue-600 font-medium text-sm hover:underline">
-                            Manuel ekle →
-                        </button>
-                    </div>
-                </div>
+                <Empty>Henüz cevap anahtarı eklemediniz.</Empty>
             ) : (
-                <div className="space-y-4">
+                <div className="space-y-8">
                     {filteredCategories.map((cat) => (
                         <CategoryGroup
                             key={cat}
@@ -433,345 +332,161 @@ export default function AnswerKeysPage() {
                 </div>
             )}
 
-            {/* ═══════════════════════════════════════════════════════════
-                MODAL — Manuel Ekle / Görüntüle
-            ═══════════════════════════════════════════════════════════ */}
             {showManualModal && (
-                <div className="fixed inset-0 z-50 flex items-start justify-center p-4 overflow-y-auto">
-                    <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowManualModal(false)} />
-                    <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl my-6 overflow-hidden">
-                        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-                            <h2 className="text-base font-bold text-gray-900">
-                                {manualMode === 'create' ? '➕ Yeni Cevap Anahtarı' : `🔑 ${selectedTemplate?.name}`}
-                            </h2>
-                            <button onClick={() => setShowManualModal(false)} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 transition-all">
-                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                            </button>
-                        </div>
-                        <div className="p-6">
-                            {manualMode === 'view' && selectedTemplate ? (
-                                <div className="space-y-4">
-                                    <div className="flex gap-4 text-sm text-gray-500 flex-wrap">
-                                        <span>📊 {selectedTemplate.question_count} soru</span>
-                                        <span>🔢 {selectedTemplate.option_count} şık</span>
-                                        <span>✅ {answeredCount(selectedTemplate.answer_key)} cevap</span>
-                                        {selectedTemplate.category && (
-                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-violet-50 text-violet-600 rounded-lg text-xs font-medium">
-                                                📚 {selectedTemplate.category}
-                                            </span>
-                                        )}
-                                    </div>
-                                    <OpticalForm
-                                        questionCount={selectedTemplate.question_count}
-                                        optionCount={selectedTemplate.option_count}
-                                        mode="teacher" initialAnswers={selectedTemplate.answer_key}
-                                        readOnly={true} showTopics={false} topics={[]} questionTopics={{}}
-                                    />
-                                </div>
-                            ) : manualFormStep === 'info' ? (
-                                <div className="space-y-5">
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1.5">Cevap Anahtarı Adı</label>
-                                        <input
-                                            type="text" value={manualName} onChange={(e) => setManualName(e.target.value)}
-                                            placeholder="Örn: Hız Hibrit Test 1" autoFocus
-                                            className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none transition-all text-sm"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                                            Kategori (Kitap Adı)
-                                            <span className="text-xs text-gray-400 ml-1">— isteğe bağlı</span>
-                                        </label>
-                                        <input
-                                            type="text" value={manualCategory} onChange={(e) => setManualCategory(e.target.value)}
-                                            placeholder="Örn: Hız Hibrit, Karekök Matematik..."
-                                            list="category-suggestions"
-                                            className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-violet-400 focus:ring-2 focus:ring-violet-100 outline-none transition-all text-sm"
-                                        />
-                                        <datalist id="category-suggestions">
-                                            {existingCategories.map((cat) => (
-                                                <option key={cat} value={cat} />
-                                            ))}
-                                        </datalist>
-                                        <p className="text-xs text-gray-400 mt-1.5">
-                                            Aynı kitaba ait testleri gruplamak için kitap adını girin.
-                                        </p>
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1.5">Soru Sayısı</label>
+                <Dialog
+                    wide
+                    titleCase={manualMode === 'create'}
+                    title={manualMode === 'create' ? 'Yeni cevap anahtarı' : selectedTemplate?.name}
+                    onClose={() => setShowManualModal(false)}
+                >
+                    {manualMode === 'view' && selectedTemplate ? (
+                        <>
+                            <p className="mb-6">
+                                {selectedTemplate.category && `${selectedTemplate.category}, `}
+                                {selectedTemplate.question_count} soru, {selectedTemplate.option_count} şık, {answeredCount(selectedTemplate.answer_key)} cevap
+                            </p>
+                            <OpticalForm
+                                questionCount={selectedTemplate.question_count}
+                                optionCount={selectedTemplate.option_count}
+                                mode="teacher" initialAnswers={selectedTemplate.answer_key}
+                                readOnly={true} showTopics={false} topics={[]} questionTopics={{}}
+                            />
+                        </>
+                    ) : manualFormStep === 'info' ? (
+                        <>
+                            <div className="space-y-5">
+                                <Field label="Test adı">
+                                    <input type="text" autoFocus value={manualName} onChange={(e) => setManualName(e.target.value)} placeholder="Örn: Hız Hibrit Test 1" className="field" />
+                                </Field>
+                                <Field label="Kitap" optional hint="Aynı kitabın testleri listede bir arada görünür.">
+                                    <input type="text" list="category-suggestions" value={manualCategory} onChange={(e) => setManualCategory(e.target.value)} placeholder="Örn: Hız Hibrit" className="field" />
+                                    {bookSuggestions}
+                                </Field>
+                                <div className="grid gap-5 sm:grid-cols-2">
+                                    <Field label="Soru sayısı">
                                         <input
                                             type="number" min={1} max={100} value={manualQCount}
                                             onChange={(e) => setManualQCount(Math.max(1, Math.min(100, parseInt(e.target.value) || 1)))}
-                                            className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none transition-all text-sm"
+                                            className="field"
                                         />
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-2">Şık Sayısı</label>
-                                        <div className="grid grid-cols-2 gap-3">
-                                            {[4, 5].map((count) => (
-                                                <button key={count} onClick={() => setManualOptCount(count)}
-                                                    className={`flex flex-col items-center gap-1 p-4 rounded-xl border-2 transition-all ${manualOptCount === count ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-200 bg-white text-gray-500 hover:border-gray-300'}`}
-                                                >
-                                                    <span className="text-2xl font-bold">{count}</span>
-                                                    <span className="text-xs font-medium">{count === 4 ? 'A · B · C · D' : 'A · B · C · D · E'}</span>
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-                                    <button
-                                        onClick={() => { if (manualName.trim()) setManualFormStep('answers'); }}
-                                        disabled={!manualName.trim()}
-                                        className="w-full py-3 bg-gray-900 text-white font-semibold rounded-xl shadow-sm hover:bg-gray-800 active:scale-[0.98] transition-all disabled:opacity-40 text-sm"
-                                    >
-                                        Sonraki: Cevapları Gir →
-                                    </button>
-                                </div>
-                            ) : (
-                                <div className="space-y-4">
-                                    <div className="flex items-center gap-2">
-                                        <button onClick={() => setManualFormStep('info')} className="text-xs text-gray-400 hover:text-gray-600 transition-colors">← Geri</button>
-                                        <span className="text-xs text-gray-300">|</span>
-                                        <p className="text-xs text-gray-500"><strong>{manualName}</strong> · {manualQCount} soru · {manualOptCount} şık</p>
-                                        {manualCategory.trim() && (
-                                            <>
-                                                <span className="text-xs text-gray-300">|</span>
-                                                <span className="text-xs text-violet-500 font-medium">📚 {manualCategory}</span>
-                                            </>
-                                        )}
-                                    </div>
-                                    <OpticalForm
-                                        questionCount={manualQCount} optionCount={manualOptCount}
-                                        mode="teacher" initialAnswers={manualAnswerKey}
-                                        showTopics={false} topics={[]} questionTopics={{}}
-                                        onSubmit={handleSaveManual}
-                                        submitLabel={manualSaving ? 'Kaydediliyor...' : '💾 Cevap Anahtarını Kaydet'}
-                                        submitDisabled={manualSaving}
+                                    </Field>
+                                    <Choice
+                                        label="Şık sayısı"
+                                        value={manualOptCount}
+                                        onChange={setManualOptCount}
+                                        options={[{ value: 4, label: '4 (A–D)' }, { value: 5, label: '5 (A–E)' }]}
                                     />
                                 </div>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* ═══════════════════════════════════════════════════════════
-                MODAL — AI İçe Aktarma
-            ═══════════════════════════════════════════════════════════ */}
-            {showImportModal && (
-                <div className="fixed inset-0 z-50 flex items-start justify-center p-4 overflow-y-auto">
-                    <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => !importing && !bulkSaving && setShowImportModal(false)} />
-                    <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl my-6 overflow-hidden">
-
-                        {/* Modal başlık */}
-                        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-                            <div>
-                                <h2 className="text-base font-bold text-gray-900">✨ Dosyadan İçe Aktar</h2>
-                                <p className="text-xs text-gray-400 mt-0.5">
-                                    {importStep === 'upload' ? 'Adım 1/2 — Dosya yükle' : `Adım 2/2 — Önizleme ve onay · ${extractedTemplates.length} test bulundu`}
-                                </p>
                             </div>
-                            {!importing && !bulkSaving && (
-                                <button onClick={() => setShowImportModal(false)} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 transition-all">
-                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                    </svg>
-                                </button>
-                            )}
-                        </div>
-
-                        <div className="p-6">
-                            {/* ── Adım 1: Yükleme ── */}
-                            {importStep === 'upload' && (
-                                <div className="space-y-5">
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1.5">Kitap / Kaynak Adı</label>
-                                        <input
-                                            type="text" value={importBookName} onChange={(e) => setImportBookName(e.target.value)}
-                                            placeholder="Örn: Hız Hibrit, Karekök Matematik..."
-                                            autoFocus
-                                            list="import-category-suggestions"
-                                            className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-violet-400 focus:ring-2 focus:ring-violet-100 outline-none transition-all text-sm"
-                                        />
-                                        <datalist id="import-category-suggestions">
-                                            {existingCategories.map((cat) => (
-                                                <option key={cat} value={cat} />
-                                            ))}
-                                        </datalist>
-                                        <p className="text-xs text-gray-400 mt-1.5">
-                                            Bu isim <span className="font-medium text-violet-500">kategori</span> olarak kullanılacak.
-                                        </p>
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                                            Ünite / Bölüm Adı
-                                            <span className="text-xs text-gray-400 ml-1">— isteğe bağlı</span>
-                                        </label>
-                                        <input
-                                            type="text" value={importUnitName} onChange={(e) => setImportUnitName(e.target.value)}
-                                            placeholder="Örn: 1. Ünite Çarpanlar ve Katlar..."
-                                            className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-violet-400 focus:ring-2 focus:ring-violet-100 outline-none transition-all text-sm"
-                                        />
-                                        <p className="text-xs text-gray-400 mt-1.5">
-                                            Testler şu şekilde adlandırılacak: <span className="font-medium text-gray-500">
-                                                {importBookName && importUnitName
-                                                    ? `"${importBookName} - ${importUnitName} Test 1", "${importBookName} - ${importUnitName} Test 2"...`
-                                                    : importBookName
-                                                        ? `"${importBookName} Test 1", "${importBookName} Test 2"...`
-                                                        : '"Kitap Adı - Ünite Adı Test 1"...'}
-                                            </span>
-                                        </p>
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1.5">Cevap Anahtarı Görseli veya PDF'i</label>
-                                        <DropZone file={importFile} onFile={setImportFile} />
-                                    </div>
-
-                                    {importError && (
-                                        <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
-                                            <span className="text-lg leading-none">⚠️</span>
-                                            <span>{importError}</span>
-                                        </div>
-                                    )}
-
-                                    <button
-                                        onClick={handleExtract}
-                                        disabled={!importFile || !importBookName.trim() || importing}
-                                        className="w-full py-3 bg-violet-600 text-white font-semibold rounded-xl shadow-sm hover:bg-violet-700 active:scale-[0.98] transition-all disabled:opacity-40 text-sm flex items-center justify-center gap-2"
-                                    >
-                                        {importing ? (
-                                            <>
-                                                <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                                                </svg>
-                                                Yapay zeka analiz ediyor...
-                                            </>
-                                        ) : (
-                                            '✨ Analiz Et ve Cevapları Çıkar'
-                                        )}
-                                    </button>
-
-                                    <p className="text-xs text-center text-gray-300">
-                                        Dosyanız Gemini yapay zeka modeline gönderilecek ve saklanmayacak.
-                                    </p>
-                                </div>
-                            )}
-
-                            {/* ── Adım 2: Önizleme ── */}
-                            {importStep === 'preview' && (
-                                <div className="space-y-4">
-                                    <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-sm text-emerald-700 flex items-center gap-2">
-                                        <span>✅</span>
-                                        <span><strong>{extractedTemplates.length} test</strong> başarıyla çıkarıldı. İsimleri düzenleyebilirsiniz.</span>
-                                    </div>
-
-                                    <div className="p-3 bg-violet-50 border border-violet-200 rounded-xl text-sm text-violet-700 flex items-center gap-2">
-                                        <span>📚</span>
-                                        <span>Kategori: <strong>{importBookName}</strong></span>
-                                    </div>
-
-                                    <div className="space-y-2 max-h-[400px] overflow-y-auto pr-1">
-                                        {extractedTemplates.map((t, i) => {
-                                            const filled = answeredCount(t.answer_key);
-                                            const pct = t.question_count > 0 ? Math.round((filled / t.question_count) * 100) : 0;
-                                            return (
-                                                <div key={i} className="bg-gray-50 rounded-xl p-4 space-y-2">
-                                                    <div className="flex items-center gap-3">
-                                                        <span className="shrink-0 w-7 h-7 rounded-full bg-violet-100 text-violet-700 text-xs font-bold flex items-center justify-center">
-                                                            {i + 1}
-                                                        </span>
-                                                        <input
-                                                            type="text"
-                                                            value={editedNames[i] ?? t.name}
-                                                            onChange={(e) => setEditedNames(prev => ({ ...prev, [i]: e.target.value }))}
-                                                            className="flex-1 bg-white px-3 py-1.5 rounded-lg border border-gray-200 text-sm font-medium text-gray-800 focus:border-violet-400 focus:ring-1 focus:ring-violet-200 outline-none transition-all"
-                                                        />
-                                                    </div>
-                                                    <div className="flex items-center gap-4 text-xs text-gray-500 pl-10">
-                                                        <span>{t.question_count} soru · {t.option_count} şık</span>
-                                                        <span>·</span>
-                                                        <span className={pct === 100 ? 'text-emerald-600 font-medium' : 'text-amber-600'}>
-                                                            {filled}/{t.question_count} cevap dolu
-                                                        </span>
-                                                    </div>
-                                                    {/* mini cevap göster */}
-                                                    <div className="pl-10 flex flex-wrap gap-1">
-                                                        {Array.from({ length: Math.min(t.question_count, 10) }, (_, qi) => qi + 1).map(q => (
-                                                            <span key={q} className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold ${t.answer_key[q] ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-400'}`}>
-                                                                {t.answer_key[q] || '·'}
-                                                            </span>
-                                                        ))}
-                                                        {t.question_count > 10 && (
-                                                            <span className="inline-flex items-center justify-center px-2 h-7 rounded-full text-xs text-gray-400 bg-gray-100">
-                                                                +{t.question_count - 10}
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-
-                                    <div className="flex gap-2 pt-2 border-t border-gray-100">
-                                        <button
-                                            onClick={() => { setImportStep('upload'); setImportError(''); }}
-                                            className="flex-1 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 transition-all"
-                                        >
-                                            ← Geri
-                                        </button>
-                                        <button
-                                            onClick={handleBulkSave}
-                                            disabled={bulkSaving}
-                                            className="flex-[2] py-2.5 text-sm font-semibold text-white bg-violet-600 rounded-xl hover:bg-violet-700 active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-                                        >
-                                            {bulkSaving ? (
-                                                <>
-                                                    <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                                                    </svg>
-                                                    Kaydediliyor...
-                                                </>
-                                            ) : (
-                                                `💾 Tümünü Kaydet (${extractedTemplates.length} test)`
-                                            )}
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* ── Silme Onayı ── */}
-            {confirmDelete && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                    <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setConfirmDelete(null)} />
-                    <div className="relative bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4">
-                        <div className="text-center">
-                            <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-3">
-                                <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                            </div>
-                            <h3 className="text-lg font-bold text-gray-900">Cevap Anahtarını Sil</h3>
-                            <p className="text-sm text-gray-500 mt-1">
-                                <strong>&ldquo;{confirmDelete.name}&rdquo;</strong> silinecek. Bu işlem geri alınamaz.
+                            <DialogActions>
+                                <Button onClick={() => { if (manualName.trim()) setManualFormStep('answers'); }} disabled={!manualName.trim()}>Cevaplara geç</Button>
+                                <LinkButton onClick={() => setShowManualModal(false)}>Vazgeç</LinkButton>
+                            </DialogActions>
+                        </>
+                    ) : (
+                        <>
+                            <p className="mb-6">
+                                <span className="text-ink">{manualName}</span>, {manualQCount} soru, {manualOptCount} şık.{' '}
+                                <LinkButton onClick={() => setManualFormStep('info')}>Bilgileri değiştir</LinkButton>
                             </p>
-                        </div>
-                        <div className="flex gap-2">
-                            <button onClick={() => setConfirmDelete(null)} className="flex-1 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 transition-all">İptal</button>
-                            <button onClick={executeDelete} className="flex-1 py-2.5 text-sm font-semibold text-white bg-red-600 rounded-xl hover:bg-red-700 transition-all">🗑️ Evet, Sil</button>
-                        </div>
-                    </div>
-                </div>
+                            <OpticalForm
+                                questionCount={manualQCount} optionCount={manualOptCount}
+                                mode="teacher" initialAnswers={manualAnswerKey}
+                                showTopics={false} topics={[]} questionTopics={{}}
+                                onSubmit={handleSaveManual}
+                                submitLabel={manualSaving ? 'Kaydediliyor…' : 'Cevap anahtarını kaydet'}
+                                submitDisabled={manualSaving}
+                            />
+                        </>
+                    )}
+                </Dialog>
             )}
-        </div>
+
+            {showImportModal && (
+                <Dialog
+                    wide
+                    title={importStep === 'upload' ? 'Dosyadan ekle' : 'Okunan testler'}
+                    locked={importing || bulkSaving}
+                    onClose={() => setShowImportModal(false)}
+                >
+                    {importStep === 'upload' && (
+                        <>
+                            <div className="space-y-5">
+                                <Field label="Kitap">
+                                    <input type="text" autoFocus list="category-suggestions" value={importBookName} onChange={(e) => setImportBookName(e.target.value)} placeholder="Örn: Hız Hibrit" className="field" />
+                                    {bookSuggestions}
+                                </Field>
+                                <Field
+                                    label="Ünite"
+                                    optional
+                                    hint={importBookName ? `Testler “${importedNamePrefix} Test 1”, “${importedNamePrefix} Test 2” diye adlandırılır.` : undefined}
+                                >
+                                    <input type="text" value={importUnitName} onChange={(e) => setImportUnitName(e.target.value)} placeholder="Örn: Çarpanlar ve Katlar" className="field" />
+                                </Field>
+                                <div>
+                                    <span className="mb-1.5 block text-ink">Cevap anahtarının fotoğrafı ya da PDF dosyası</span>
+                                    <DropZone file={importFile} onFile={setImportFile} />
+                                    <span className="mt-1.5 block text-caption text-muted">
+                                        Dosya, cevapların okunması için Google Gemini yapay zekâ hizmetine gönderilir. Bu sitede saklanmaz.
+                                    </span>
+                                </div>
+                                {importError && <Notice>{importError}</Notice>}
+                            </div>
+                            <DialogActions>
+                                <Button onClick={handleExtract} disabled={!importFile || !importBookName.trim() || importing}>
+                                    {importing ? 'Cevaplar okunuyor…' : 'Cevapları oku'}
+                                </Button>
+                                {!importing && <LinkButton onClick={() => setShowImportModal(false)}>Vazgeç</LinkButton>}
+                            </DialogActions>
+                        </>
+                    )}
+
+                    {importStep === 'preview' && (
+                        <>
+                            <p>
+                                <span className="text-ink">{importBookName}</span> için {extractedTemplates.length} test okundu. Kaydetmeden önce cevapları kitapla karşılaştırın.
+                            </p>
+                            <ul className="mt-6 divide-y divide-border border-y border-border">
+                                {extractedTemplates.map((t, i) => {
+                                    const missing = t.question_count - answeredCount(t.answer_key);
+                                    return (
+                                        <li key={i} className="py-5">
+                                            <input
+                                                type="text"
+                                                aria-label={`${i + 1}. testin adı`}
+                                                value={editedNames[i] ?? t.name}
+                                                onChange={(e) => setEditedNames(prev => ({ ...prev, [i]: e.target.value }))}
+                                                className="field"
+                                            />
+                                            <p className="mt-2 text-caption">
+                                                {t.question_count} soru, {t.option_count} şık
+                                                {missing > 0 && <span className="text-error-text">, {missing} cevap okunamadı</span>}
+                                            </p>
+                                            <ol className="mt-2 grid grid-cols-5 gap-x-3 text-caption tabular-nums sm:grid-cols-10">
+                                                {Array.from({ length: t.question_count }, (_, qi) => qi + 1).map(q => (
+                                                    <li key={q}>{q}. <span className="font-display text-ink">{t.answer_key[q] || '?'}</span></li>
+                                                ))}
+                                            </ol>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                            <DialogActions>
+                                <Button onClick={handleBulkSave} disabled={bulkSaving}>
+                                    {bulkSaving ? 'Kaydediliyor…' : `${extractedTemplates.length} testi kaydet`}
+                                </Button>
+                                {!bulkSaving && <LinkButton onClick={() => { setImportStep('upload'); setImportError(''); }}>Başka dosya seç</LinkButton>}
+                            </DialogActions>
+                        </>
+                    )}
+                </Dialog>
+            )}
+
+            {confirmDelete && (
+                <ConfirmDialog title="Cevap anahtarını sil" confirmLabel="Anahtarı sil" onConfirm={executeDelete} onClose={() => setConfirmDelete(null)}>
+                    <p><strong className="text-ink">{confirmDelete.name}</strong> silinecek. Bu işlem geri alınamaz.</p>
+                </ConfirmDialog>
+            )}
+        </Page>
     );
 }

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthProvider';
 import { supabase } from '@/lib/supabaseClient';
+import { Button, Field, Loading, Notice, Page, PageTitle } from '@/components/ui';
 
 const DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
 const HOURS = Array.from({ length: 17 }, (_, i) => i + 8); // 8:00 to 24:00
@@ -13,6 +14,7 @@ export default function AgendaPage() {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState(null);
+    const [mobileDay, setMobileDay] = useState(() => (new Date().getDay() + 6) % 7);
 
     useEffect(() => {
         if (profile) {
@@ -58,11 +60,11 @@ export default function AgendaPage() {
                 });
 
             if (error) throw error;
-            setMessage({ type: 'success', text: 'Ajanda başarıyla kaydedildi.' });
+            setMessage({ type: 'success', text: 'Planınız kaydedildi.' });
         } catch (err) {
             console.error('Ajanda kaydedilirken hata:', err);
             localStorage.setItem(`agenda_${profile.id}`, JSON.stringify(newAgenda));
-            setMessage({ type: 'info', text: 'Veritabanına bağlanılamadı, yerel olarak kaydedildi.' });
+            setMessage({ type: 'info', text: 'Sunucuya ulaşılamadı. Planınız şimdilik yalnız bu cihaza kaydedildi.' });
         } finally {
             setSaving(false);
         }
@@ -91,113 +93,73 @@ export default function AgendaPage() {
         }
     };
 
-    const totalSlots = DAYS.length * HOURS.length;
     const filledSlots = Object.values(agenda).filter((value) => (value || '').trim().length > 0).length;
-    const completionRate = Math.round((filledSlots / totalSlots) * 100);
 
-    if (loading) return <div className="p-8 text-center text-gray-500">Yükleniyor...</div>;
+    if (loading) return <Loading />;
+
+    const dayClass = (dayIndex) => (dayIndex === mobileDay ? '' : 'hidden lg:table-cell');
 
     return (
-        <div className="max-w-7xl mx-auto space-y-6 pb-20">
-            <div className="relative overflow-hidden rounded-3xl border border-sky-100 bg-gradient-to-br from-sky-50 via-white to-amber-50 p-6 sm:p-8">
-                <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-sky-200/40 blur-2xl" />
-                <div className="absolute -left-12 -bottom-12 h-40 w-40 rounded-full bg-amber-200/40 blur-2xl" />
+        <Page>
+            <PageTitle
+                lead="Haftalık çalışma planınızı saat saat yazın. Enter tuşu bir sonraki saate geçer."
+                actions={
+                    <>
+                        <span>{filledSlots > 0 ? `${filledSlots} saat dolu` : 'Plan boş'}</span>
+                        <Button onClick={() => saveAgenda(agenda)} disabled={saving}>{saving ? 'Kaydediliyor…' : 'Planı kaydet'}</Button>
+                    </>
+                }
+            >
+                Ajandam
+            </PageTitle>
 
-                <div className="relative flex flex-col items-center gap-4 text-center">
-                    <h1 className="text-2xl font-bold text-gray-900">Ajandam</h1>
-                    <p className="max-w-2xl text-sm text-gray-600">
-                        Haftalık çalışma planını gün gün düzenle. Her kutuya ders, konu veya tekrar notu yaz.
-                    </p>
+            {message && <Notice tone={message.type}>{message.text}</Notice>}
+
+            <div>
+                <div className="mb-4 lg:hidden">
+                    <Field label="Gün">
+                        <select value={mobileDay} onChange={(e) => setMobileDay(Number(e.target.value))} className="field">
+                            {DAYS.map((day, i) => <option key={day} value={i}>{day}</option>)}
+                        </select>
+                    </Field>
                 </div>
-            </div>
 
-            {message && (
-                <div className={`rounded-xl border p-4 text-center text-sm font-semibold ${
-                    message.type === 'success'
-                        ? 'border-emerald-100 bg-emerald-50 text-emerald-700'
-                        : 'border-sky-100 bg-sky-50 text-sky-700'
-                }`}>
-                    {message.text}
-                </div>
-            )}
-
-            <div className="overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm">
-                <div className="overflow-x-auto">
-                    <table className="min-w-[900px] w-full border-collapse">
-                        <thead>
-                            <tr className="bg-gradient-to-r from-gray-50 to-sky-50 border-b border-gray-100">
-                                <th className="w-24 border-r border-gray-100 px-4 py-4 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">Saat</th>
-                                {DAYS.map((day) => (
-                                    <th key={day} className="px-4 py-4 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">
-                                        {day}
-                                    </th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {HOURS.map((hour) => (
-                                <tr key={hour} className="h-10 border-b border-gray-50 last:border-0">
-                                    <td className="h-10 border-r border-gray-100 bg-gray-50/70 px-2 py-1 text-center">
-                                        <span className="text-xs font-semibold text-gray-700">
-                                            {hour.toString().padStart(2, '0')}:00
-                                        </span>
-                                    </td>
-                                    {DAYS.map((day, dayIndex) => {
-                                        const key = `${dayIndex}-${hour}`;
-                                        const hasValue = (agenda[key] || '').trim().length > 0;
-                                        return (
-                                            <td key={day} className="border-r border-gray-50 p-0 last:border-r-0">
-                                                <textarea
-                                                    data-day={dayIndex}
-                                                    data-hour={hour}
-                                                    value={agenda[key] || ''}
-                                                    onChange={(e) => handleCellChange(dayIndex, hour, e.target.value)}
-                                                    onKeyDown={(e) => handleCellKeyDown(dayIndex, hour, e)}
-                                                    placeholder="Planını yaz"
-                                                    className={`h-full w-full resize-none bg-transparent px-2 py-1 text-center text-xs font-medium text-gray-700 outline-none transition-all placeholder:text-gray-300 focus:bg-sky-50 ${
-                                                        hasValue ? 'bg-amber-50/50' : ''
-                                                    }`}
-                                                />
-                                            </td>
-                                        );
-                                    })}
-                                </tr>
+                <table className="w-full table-fixed border-collapse bg-surface-raised">
+                    <thead>
+                        <tr className="border-b border-ink">
+                            <th className="w-[68px] p-2 text-left text-caption font-normal">Saat</th>
+                            {DAYS.map((day, dayIndex) => (
+                                <th key={day} className={`p-2 text-left font-display text-[16px] font-normal text-ink ${dayClass(dayIndex)}`}>{day}</th>
                             ))}
-                        </tbody>
-                    </table>
-                </div>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {HOURS.map((hour) => (
+                            <tr key={hour} className="border-b border-border last:border-b-0">
+                                <th className="p-2 text-left align-top text-caption font-normal tabular-nums">{hour.toString().padStart(2, '0')}:00</th>
+                                {DAYS.map((day, dayIndex) => {
+                                    const key = `${dayIndex}-${hour}`;
+                                    const hasValue = (agenda[key] || '').trim().length > 0;
+                                    return (
+                                        <td key={day} className={`border-l border-border p-0 align-top ${dayClass(dayIndex)}`}>
+                                            <textarea
+                                                rows={1}
+                                                aria-label={`${day}, saat ${hour}:00`}
+                                                data-day={dayIndex}
+                                                data-hour={hour}
+                                                value={agenda[key] || ''}
+                                                onChange={(e) => handleCellChange(dayIndex, hour, e.target.value)}
+                                                onKeyDown={(e) => handleCellKeyDown(dayIndex, hour, e)}
+                                                className={`block min-h-11 w-full resize-none field-sizing-content px-2 py-2.5 text-[16px] leading-6 text-ink focus-visible:outline-offset-[-2px] ${hasValue ? 'bg-cream' : ''}`}
+                                            />
+                                        </td>
+                                    );
+                                })}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
             </div>
-
-            <div className="rounded-3xl border border-sky-100 bg-gradient-to-br from-white via-sky-50 to-amber-50 p-5 sm:p-6">
-                <div className="flex justify-center">
-                    <button
-                        onClick={() => saveAgenda(agenda)}
-                        disabled={saving}
-                        className={`rounded-xl px-7 py-3 text-sm font-semibold text-white transition-all ${
-                            saving
-                                ? 'cursor-not-allowed bg-gray-400'
-                                : 'bg-gradient-to-r from-sky-600 to-cyan-600 shadow-lg shadow-cyan-100 hover:scale-[1.01] hover:from-sky-700 hover:to-cyan-700'
-                        }`}
-                    >
-                        {saving ? 'Kaydediliyor...' : 'Planı Kaydet'}
-                    </button>
-                </div>
-
-                <div className="mt-5 grid w-full grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="rounded-2xl border border-white/80 bg-white/80 px-4 py-3 text-center shadow-sm">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Toplam Dilim</p>
-                        <p className="mt-1 text-2xl font-bold text-gray-900">{totalSlots}</p>
-                    </div>
-                    <div className="rounded-2xl border border-white/80 bg-white/80 px-4 py-3 text-center shadow-sm">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Dolu Dilim</p>
-                        <p className="mt-1 text-2xl font-bold text-sky-600">{filledSlots}</p>
-                    </div>
-                    <div className="rounded-2xl border border-white/80 bg-white/80 px-4 py-3 text-center shadow-sm">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Tamamlanma</p>
-                        <p className="mt-1 text-2xl font-bold text-emerald-600">%{completionRate}</p>
-                    </div>
-                </div>
-            </div>
-        </div>
+        </Page>
     );
 }

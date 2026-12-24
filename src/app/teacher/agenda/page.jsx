@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthProvider';
 import { supabase } from '@/lib/supabaseClient';
 import AgendaModal from '@/components/AgendaModal';
 import HolidayModal from '@/components/HolidayModal';
+import { Button, Dialog, DialogActions, IconButton, LinkButton, lira, Loading, Page, PageTitle } from '@/components/ui';
 
 function getWeekDays(baseDate) {
   const days = [];
@@ -35,9 +36,8 @@ function isPast(d) {
   return d < today;
 }
 
-const DAY_NAMES = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 const DAY_FULL = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
-const MONTH_NAMES = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+const MONTH_NAMES = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 
 export default function AgendaPage() {
   const { profile } = useAuth();
@@ -142,8 +142,7 @@ export default function AgendaPage() {
         if (newStart < exEnd && exStart < newEnd) {
           const isHoliday = ex.lesson_type === 'holiday';
           const name = isHoliday ? (ex.label || 'Tatil') : (ex.student?.name || 'başka bir ders');
-          const icon = isHoliday ? '🚫' : '⚠️';
-          alert(`${icon} Çakışma Tespit Edildi!\n\n${date} tarihinde saat ${ex.start_time.slice(0, 5)}'de "${name}" bloğu ile çakışıyor.\n\nLütfen saati veya süreyi değiştirin.`);
+          alert(`Bu saat dolu: ${date} tarihinde ${ex.start_time.slice(0, 5)} saatinde "${name}" var.\n\nLütfen saati ya da süreyi değiştirin.`);
           return;
         }
       }
@@ -269,7 +268,7 @@ export default function AgendaPage() {
         const exStart = timeToMin(ex.start_time);
         const exEnd = exStart + ex.duration_minutes;
         if (newStart < exEnd && exStart < newEnd) {
-          const ok = confirm(`⚠️ Dikkat: ${date} tarihinde saat ${ex.start_time.slice(0,5)}'de "${ex.student?.name}" dersi var ve tatil bloğuyla çakışıyor.\n\nYine de tatil eklensin mi?`);
+          const ok = confirm(`${date} tarihinde ${ex.start_time.slice(0,5)} saatinde "${ex.student?.name}" dersi var ve bu tatille çakışıyor.\n\nYine de tatil eklensin mi?`);
           if (!ok) return;
           break;
         }
@@ -313,146 +312,67 @@ export default function AgendaPage() {
     lessonsByDate[l.lesson_date].push(l);
   });
 
+  const renderItem = (lesson) =>
+    lesson.lesson_type === 'holiday'
+      ? <HolidayBlock key={lesson.id} lesson={lesson} onDelete={handleDelete} />
+      : <LessonBlock key={lesson.id} lesson={lesson} onEdit={() => openEdit(lesson)} onStatus={handleStatus} onDelete={handleDelete} />;
+
   return (
-    <div className="max-w-5xl mx-auto space-y-5">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">📅 Ajanda</h1>
-          <p className="text-sm text-gray-400 mt-0.5">Haftalık ders programı</p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => setShowHolidayModal(true)}
-            className="px-4 py-2.5 bg-amber-50 text-amber-700 border border-amber-200 text-sm font-semibold rounded-xl hover:bg-amber-100 active:scale-[0.97] transition-all"
-          >
-            🚫 Tatil Ekle
-          </button>
-          <button
-            onClick={openNew}
-            className="px-5 py-2.5 bg-gray-900 text-white text-sm font-semibold rounded-xl hover:bg-gray-800 active:scale-[0.97] transition-all shadow-sm"
-          >
-            + Ders Ekle
-          </button>
-        </div>
-      </div>
+    <Page>
+      <PageTitle
+        actions={
+          <>
+            <LinkButton onClick={() => setShowHolidayModal(true)}>Tatil ekle</LinkButton>
+            <Button onClick={openNew}>Ders ekle</Button>
+          </>
+        }
+      >
+        Ajanda
+      </PageTitle>
 
-      {/* Week Navigation */}
-      <div className="flex items-center justify-between bg-white rounded-2xl border border-gray-100 px-4 py-3 shadow-sm">
-        <button onClick={() => navigateWeek(-1)} className="p-2 rounded-xl hover:bg-gray-100 text-gray-500 hover:text-gray-700 transition-all">
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
-        </button>
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-bold text-gray-800">
-            {days[0].getDate()} {MONTH_NAMES[days[0].getMonth()]} — {days[6].getDate()} {MONTH_NAMES[days[6].getMonth()]} {days[6].getFullYear()}
-          </span>
-          <button onClick={goToday} className="px-3 py-1 text-xs font-semibold text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100 transition-all">
-            Bugün
-          </button>
+      <div>
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <div className="-ml-2.5 flex">
+            <IconButton icon="left" label="Önceki 7 gün" size={24} onClick={() => navigateWeek(-1)} />
+            <IconButton icon="right" label="Sonraki 7 gün" size={24} onClick={() => navigateWeek(1)} />
+          </div>
+          <h2 className="text-title-sm">
+            {days[0].getDate()} {MONTH_NAMES[days[0].getMonth()]} – {days[6].getDate()} {MONTH_NAMES[days[6].getMonth()]} {days[6].getFullYear()}
+          </h2>
+          {!isToday(days[0]) && <LinkButton onClick={goToday}>Bugüne dön</LinkButton>}
         </div>
-        <button onClick={() => navigateWeek(1)} className="p-2 rounded-xl hover:bg-gray-100 text-gray-500 hover:text-gray-700 transition-all">
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
-        </button>
-      </div>
 
-      {/* Loading */}
-      {loading ? (
-        <div className="flex items-center justify-center h-48">
-          <div className="animate-pulse text-gray-400">Yükleniyor...</div>
-        </div>
-      ) : (
-        <>
-          {/* Desktop: 7-column grid */}
-          <div className="hidden md:grid grid-cols-7 gap-2">
+        {loading ? (
+          <Loading />
+        ) : (
+          <div className="bg-surface-raised lg:grid lg:grid-cols-7">
             {days.map(day => {
               const dateStr = fmtDate(day);
               const dayLessons = lessonsByDate[dateStr] || [];
               const today = isToday(day);
-              const past = isPast(day);
 
               return (
-                <div
+                <section
                   key={dateStr}
-                  className={`rounded-2xl border p-3 min-h-[200px] flex flex-col transition-all ${
-                    today
-                      ? 'border-blue-300 bg-blue-50/50 shadow-md ring-2 ring-blue-200'
-                      : past
-                      ? 'border-gray-100 bg-gray-50/50 opacity-70'
-                      : 'border-gray-100 bg-white hover:border-gray-200 hover:shadow-sm'
-                  }`}
+                  className="flex gap-4 border-b border-border p-4 last:border-b-0 lg:min-h-[320px] lg:flex-col lg:gap-3 lg:border-r lg:border-b-0 lg:p-3 lg:last:border-r-0"
                 >
-                  {/* Day header */}
-                  <div className="text-center mb-2 pb-2 border-b border-gray-100">
-                    <div className={`text-[10px] font-bold uppercase tracking-wider ${today ? 'text-blue-600' : 'text-gray-400'}`}>
-                      {DAY_NAMES[day.getDay()]}
-                    </div>
-                    <div className={`text-lg font-black mt-0.5 ${today ? 'text-blue-700' : 'text-gray-800'}`}>
-                      {day.getDate()}
-                    </div>
+                  <h3 className={`w-[88px] shrink-0 lg:w-auto ${isPast(day) ? 'text-muted' : ''}`}>
+                    <span className="block text-title">{day.getDate()}</span>
+                    <span className="block font-body text-body font-normal">{DAY_FULL[day.getDay()]}</span>
+                    {today && <span className="mt-1 inline-block bg-ink px-2 font-body text-caption font-normal text-on-brand">Bugün</span>}
+                  </h3>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    {dayLessons.length === 0
+                      ? <p className="text-caption text-muted">Ders yok</p>
+                      : dayLessons.map(renderItem)}
                   </div>
-
-                  {/* Lessons */}
-                  <div className="flex-1 flex flex-col gap-1.5">
-                    {dayLessons.map(lesson => (
-                      lesson.lesson_type === 'holiday'
-                        ? <HolidayCard key={lesson.id} lesson={lesson} compact stretch={lesson.duration_minutes >= 900 && dayLessons.length === 1} onDelete={handleDelete} />
-                        : <LessonCard key={lesson.id} lesson={lesson} compact onEdit={() => openEdit(lesson)} onStatus={handleStatus} onDelete={handleDelete} />
-                    ))}
-                  </div>
-
-                  {dayLessons.length === 0 && (
-                    <p className="text-[10px] text-gray-300 text-center mt-4">Ders yok</p>
-                  )}
-                </div>
+                </section>
               );
             })}
           </div>
+        )}
+      </div>
 
-          {/* Mobile: vertical list */}
-          <div className="md:hidden space-y-3">
-            {days.map(day => {
-              const dateStr = fmtDate(day);
-              const dayLessons = lessonsByDate[dateStr] || [];
-              const today = isToday(day);
-              const past = isPast(day);
-
-              return (
-                <div
-                  key={dateStr}
-                  className={`rounded-2xl border p-4 transition-all ${
-                    today
-                      ? 'border-blue-300 bg-blue-50/50 shadow-md'
-                      : past
-                      ? 'border-gray-100 bg-gray-50/50 opacity-70'
-                      : 'border-gray-100 bg-white'
-                  }`}
-                >
-                  <div className={`flex items-center gap-2 mb-3 ${today ? 'text-blue-700' : 'text-gray-700'}`}>
-                    <span className="text-lg font-black">{day.getDate()}</span>
-                    <span className="text-sm font-semibold">{DAY_FULL[day.getDay()]}</span>
-                    <span className="text-xs text-gray-400">{MONTH_NAMES[day.getMonth()]}</span>
-                    {today && <span className="text-[10px] font-bold bg-blue-600 text-white px-2 py-0.5 rounded-full ml-auto">BUGÜN</span>}
-                  </div>
-
-                  {dayLessons.length === 0 ? (
-                    <p className="text-xs text-gray-300 pl-1">Ders yok</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {dayLessons.map(lesson => (
-                        lesson.lesson_type === 'holiday'
-                          ? <HolidayCard key={lesson.id} lesson={lesson} onDelete={handleDelete} />
-                          : <LessonCard key={lesson.id} lesson={lesson} onEdit={() => openEdit(lesson)} onStatus={handleStatus} onDelete={handleDelete} />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
-
-      {/* Ders Modal */}
       <AgendaModal
         show={showModal}
         onClose={() => { setShowModal(false); setEditLesson(null); }}
@@ -461,212 +381,89 @@ export default function AgendaPage() {
         editLesson={editLesson}
       />
 
-      {/* Tatil Modal */}
       <HolidayModal
         show={showHolidayModal}
         onClose={() => setShowHolidayModal(false)}
         onSave={handleSaveHoliday}
       />
 
-      {/* Tekrar Eden Silme Diyaloğu */}
       <RecurringDeleteDialog
         lesson={deleteConfirmLesson}
         onClose={() => setDeleteConfirmLesson(null)}
         onConfirm={executeDelete}
       />
-
-      {/* Modal animation style */}
-      <style>{`
-        @keyframes modalIn {
-          from { opacity: 0; transform: scale(0.95) translateY(10px); }
-          to { opacity: 1; transform: scale(1) translateY(0); }
-        }
-      `}</style>
-    </div>
+    </Page>
   );
 }
 
-// ---- Recurring Delete Dialog ----
 function RecurringDeleteDialog({ lesson, onClose, onConfirm }) {
   if (!lesson) return null;
-
-  const isHoliday = lesson.lesson_type === 'holiday';
-  const label = isHoliday ? (lesson.label || 'Tatil') : 'Bu ders';
+  const name = lesson.lesson_type === 'holiday' ? (lesson.label || 'Tatil') : `${lesson.student?.name || 'Öğrenci'} dersi`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div
-        className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-5"
-        style={{ animation: 'modalIn 0.2s ease-out' }}
-      >
-        {/* İkon + Başlık */}
-        <div className="text-center">
-          <div className="text-4xl mb-3">🔁</div>
-          <h2 className="text-lg font-bold text-gray-900">Tekrar Eden Kayıt</h2>
-          <p className="text-sm text-gray-500 mt-1">
-            <span className="font-semibold text-gray-700">{label}</span> bir tekrar eden bloktur.
-            <br />Ne yapmak istersiniz?
-          </p>
-        </div>
+    <Dialog title="Tekrar eden kaydı sil" onClose={onClose}>
+      <p><strong className="text-ink">{name}</strong> her hafta tekrar ediyor. Hangilerini silelim?</p>
+      <ul className="mt-6 divide-y divide-border border-y border-border">
+        <li className="py-4">
+          <LinkButton onClick={() => onConfirm('single')}>Yalnız bu tarihi sil</LinkButton>
+          <p className="text-caption">Diğer haftalar yerinde kalır.</p>
+        </li>
+        <li className="py-4">
+          <LinkButton onClick={() => onConfirm('future')}>Bu ve sonraki tarihleri sil</LinkButton>
+          <p className="text-caption">Bu tarih dahil, gelecekteki tüm tekrarlar silinir.</p>
+        </li>
+      </ul>
+      <DialogActions>
+        <LinkButton onClick={onClose}>Vazgeç</LinkButton>
+      </DialogActions>
+    </Dialog>
+  );
+}
 
-        {/* Seçenekler */}
-        <div className="space-y-2">
-          <button
-            onClick={() => onConfirm('single')}
-            className="w-full px-4 py-3 rounded-xl border-2 border-gray-200 hover:border-blue-300 hover:bg-blue-50 text-sm font-semibold text-gray-700 hover:text-blue-700 transition-all text-left flex items-center gap-3"
-          >
-            <span className="text-xl">📌</span>
-            <div>
-              <div>Sadece Bu Haftayı Sil</div>
-              <div className="text-xs font-normal text-gray-400">Yalnızca bu tarih silinir, diğerleri kalır</div>
-            </div>
-          </button>
+function timeRange(lesson) {
+  const [h, m] = lesson.start_time.slice(0, 5).split(':').map(Number);
+  const end = h * 60 + m + lesson.duration_minutes;
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(h)}:${pad(m)}–${pad(Math.floor(end / 60) % 24)}:${pad(end % 60)}`;
+}
 
-          <button
-            onClick={() => onConfirm('future')}
-            className="w-full px-4 py-3 rounded-xl border-2 border-gray-200 hover:border-red-300 hover:bg-red-50 text-sm font-semibold text-gray-700 hover:text-red-700 transition-all text-left flex items-center gap-3"
-          >
-            <span className="text-xl">🗑️</span>
-            <div>
-              <div>Bu ve Sonrakileri Sil</div>
-              <div className="text-xs font-normal text-gray-400">Bu tarih dahil gelecekteki tüm tekrarlar silinir</div>
-            </div>
-          </button>
-        </div>
-
-        {/* İptal */}
-        <button
-          onClick={onClose}
-          className="w-full py-2.5 text-sm font-semibold text-gray-400 hover:text-gray-600 transition-colors"
-        >
-          İptal
-        </button>
+function HolidayBlock({ lesson, onDelete }) {
+  return (
+    <div className="border border-dashed border-subtle p-3">
+      <p className="font-display text-ink [overflow-wrap:anywhere]">{lesson.label || 'Tatil'}</p>
+      <p className="text-caption">Tatil, {lesson.duration_minutes >= 900 ? 'tüm gün' : timeRange(lesson)}</p>
+      <div className="mt-1 -mb-1 -ml-2">
+        <IconButton icon="trash" label="Tatili sil" onClick={() => onDelete(lesson)} className="h-9 w-9" />
       </div>
     </div>
   );
 }
 
-// ---- Holiday Card Component ----
-function HolidayCard({ lesson, compact, stretch, onDelete }) {
-  const startTime = lesson.start_time?.slice(0, 5);
-  const endMin = (parseInt(startTime) * 60 + parseInt(startTime.split(':')[1])) + lesson.duration_minutes;
-  const endH = String(Math.floor(endMin / 60)).padStart(2, '0');
-  const endM = String(endMin % 60).padStart(2, '0');
-  const isAllDay = lesson.duration_minutes >= 900;
-
-  return (
-    <div className={`group rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 transition-all ${compact ? 'text-xs' : 'text-sm'} ${stretch ? 'flex-1 flex flex-col' : ''}`}>
-      <div className={`flex items-start justify-between gap-1 ${stretch ? 'flex-1' : ''}`}>
-        <div className="min-w-0 flex-1">
-          <div className="font-bold text-amber-700 truncate">🚫 {lesson.label || 'Tatil'}</div>
-          <div className="text-amber-500 mt-0.5">
-            {isAllDay ? 'Tüm Gün' : `${startTime} – ${endH}:${endM}`}
-          </div>
-        </div>
-        <button
-          onClick={(e) => { e.stopPropagation(); onDelete(lesson); }}
-          className={`shrink-0 py-1 px-1.5 rounded-lg bg-amber-100 text-amber-400 hover:bg-red-100 hover:text-red-500 font-bold transition-all text-xs ${compact ? 'opacity-0 group-hover:opacity-100' : ''}`}
-          title="Sil"
-        >
-          🗑
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// ---- Lesson Card Component ----
-function LessonCard({ lesson, compact, onEdit, onStatus, onDelete }) {
-  const isOnline = lesson.lesson_type === 'online';
-  const isCompleted = lesson.status === 'completed';
+function LessonBlock({ lesson, onEdit, onStatus, onDelete }) {
   const isCancelled = lesson.status === 'cancelled';
-  const studentName = lesson.student?.name || '—';
-  const time = lesson.start_time?.slice(0, 5);
-
-  const bgClass = isCancelled
-    ? 'bg-red-50/60 border-red-200 opacity-60'
-    : isCompleted
-    ? 'bg-emerald-50/60 border-emerald-200'
-    : isOnline
-    ? 'bg-teal-50/60 border-teal-200 hover:border-teal-300'
-    : 'bg-blue-50/60 border-blue-200 hover:border-blue-300';
+  const isScheduled = lesson.status === 'scheduled';
 
   return (
-    <div className={`group rounded-xl border p-2.5 transition-all ${bgClass} ${compact ? 'text-xs' : 'text-sm'}`}>
-      {/* Top row */}
-      <div className="flex items-start justify-between gap-1">
-        <div className="min-w-0 flex-1">
-          <div className={`font-bold truncate ${isCompleted ? 'text-emerald-700' : isCancelled ? 'text-red-400 line-through' : isOnline ? 'text-teal-700' : 'text-blue-700'}`}>
-            {studentName}
-          </div>
-          <div className="flex items-center gap-1 mt-0.5 text-gray-500 flex-wrap">
-            <span>🕐 {time}</span>
-            <span>· {lesson.duration_minutes}dk</span>
-            {!compact && <span>· {isOnline ? '💻' : '🏫'}</span>}
-          </div>
-          {lesson.subject && !compact && (
-            <div className="text-gray-400 mt-0.5 truncate">📝 {lesson.subject}</div>
+    <div className={`p-3 ${isScheduled ? 'bg-cream' : 'border border-border-strong'}`}>
+      <p className={`text-caption tabular-nums ${isCancelled ? 'line-through' : 'text-ink'}`}>{timeRange(lesson)}</p>
+      <p className={`font-display [overflow-wrap:anywhere] ${isCancelled ? 'text-body line-through' : 'text-ink'}`}>{lesson.student?.name || 'Öğrenci silinmiş'}</p>
+      <p className="text-caption [overflow-wrap:anywhere]">
+        {lesson.lesson_type === 'online' ? 'Online' : 'Yüz yüze'}, {lira(lesson.price)}
+        {lesson.subject && <><br />{lesson.subject}</>}
+      </p>
+      {lesson.status === 'completed' && <p className="text-caption text-success-text">Yapıldı</p>}
+      {isCancelled && <p className="text-caption text-error-text">İptal edildi</p>}
+
+      {(isScheduled || isCancelled) && (
+        <div className="mt-1 -mb-1 -ml-2 flex">
+          {isScheduled && (
+            <>
+              <IconButton icon="check" label="Ders yapıldı" onClick={() => onStatus(lesson, 'completed')} className="h-9 w-9 hover:bg-surface-raised" />
+              <IconButton icon="close" label="Dersi iptal et" onClick={() => onStatus(lesson, 'cancelled')} className="h-9 w-9 hover:bg-surface-raised" />
+              <IconButton icon="edit" label="Dersi düzenle" onClick={onEdit} className="h-9 w-9 hover:bg-surface-raised" />
+            </>
           )}
-          {!compact && (
-            <div className="text-gray-500 font-semibold mt-0.5">{Number(lesson.price).toLocaleString('tr-TR')}₺</div>
-          )}
-        </div>
-
-        {/* Status badge */}
-        {(isCompleted || isCancelled) && (
-          <span className={`shrink-0 text-[11px] font-bold px-1.5 py-0.5 rounded-full ${
-            isCompleted ? 'bg-emerald-100 text-emerald-600' : 'bg-red-100 text-red-500'
-          }`}>
-            {isCompleted ? '✓' : '✕'}
-          </span>
-        )}
-      </div>
-
-      {/* Action buttons — scheduled */}
-      {lesson.status === 'scheduled' && (
-        <div className={`flex gap-1 mt-1.5 ${compact ? 'opacity-0 group-hover:opacity-100' : ''} transition-opacity`}>
-          <button
-            onClick={(e) => { e.stopPropagation(); onStatus(lesson, 'completed'); }}
-            className="flex-1 py-1 rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-200 font-bold transition-all text-xs"
-            title="Onayla"
-          >
-            ✓
-          </button>
-          <button
-            onClick={(e) => { e.stopPropagation(); onStatus(lesson, 'cancelled'); }}
-            className="flex-1 py-1 rounded-lg bg-red-100 text-red-600 hover:bg-red-200 font-bold transition-all text-xs"
-            title="İptal"
-          >
-            ✕
-          </button>
-          <button
-            onClick={(e) => { e.stopPropagation(); onEdit(); }}
-            className="flex-1 py-1 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-bold transition-all text-xs"
-            title="Düzenle"
-          >
-            ✏️
-          </button>
-          <button
-            onClick={(e) => { e.stopPropagation(); onDelete(lesson); }}
-            className="py-1 px-1.5 rounded-lg bg-gray-100 text-gray-400 hover:bg-red-100 hover:text-red-500 font-bold transition-all text-xs"
-            title="Sil"
-          >
-            🗑
-          </button>
-        </div>
-      )}
-
-      {/* Delete button — cancelled */}
-      {lesson.status === 'cancelled' && (
-        <div className={`flex gap-1 mt-1.5 ${compact ? 'opacity-0 group-hover:opacity-100' : ''} transition-opacity`}>
-          <button
-            onClick={(e) => { e.stopPropagation(); onDelete(lesson); }}
-            className="flex-1 py-1 rounded-lg bg-red-100 text-red-500 hover:bg-red-200 font-bold transition-all text-xs"
-            title="Sil"
-          >
-            🗑 Sil
-          </button>
+          <IconButton icon="trash" label="Dersi sil" onClick={() => onDelete(lesson)} className="h-9 w-9 hover:bg-surface-raised" />
         </div>
       )}
     </div>

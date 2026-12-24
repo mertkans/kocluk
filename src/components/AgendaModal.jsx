@@ -1,12 +1,13 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { Button, Checkbox, Choice, Dialog, DialogActions, Field, LinkButton } from '@/components/ui';
 
 const DURATIONS = [
   { label: '30 dk', value: 30 },
   { label: '45 dk', value: 45 },
   { label: '1 saat', value: 60 },
-  { label: '1.5 saat', value: 90 },
+  { label: '1,5 saat', value: 90 },
   { label: '2 saat', value: 120 },
 ];
 
@@ -70,7 +71,7 @@ export default function AgendaModal({ show, onClose, onSave, students, editLesso
   const [autoFilled, setAutoFilled] = useState(false);
 
   useEffect(() => {
-    if (editLesson, show) {
+    if (show) {
       setAutoFilled(false);
     }
   }, [editLesson, show]);
@@ -101,193 +102,88 @@ export default function AgendaModal({ show, onClose, onSave, students, editLesso
     setSaving(false);
   };
 
-  const selectedStudent = students.find(s => s.id === form.student_id);
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-      <div
-        className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto"
-        onClick={e => e.stopPropagation()}
-        style={{ animation: 'modalIn 0.25s ease-out' }}
-      >
-        {/* Header */}
-        <div className="sticky top-0 bg-white/90 backdrop-blur-md px-6 py-4 border-b border-gray-100 rounded-t-2xl flex items-center justify-between z-10">
-          <h2 className="text-lg font-bold text-gray-900">
-            {isEdit ? '✏️ Dersi Düzenle' : '📅 Yeni Ders Ekle'}
-          </h2>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-all">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
+    <Dialog title={isEdit ? 'Dersi düzenle' : 'Yeni ders'} onClose={onClose}>
+      <div className="space-y-5">
+        <Field label="Öğrenci">
+          <select value={form.student_id} onChange={e => setForm({ ...form, student_id: e.target.value })} disabled={isEdit} className="field">
+            <option value="">Öğrenci seçin</option>
+            {students.map(s => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+        </Field>
 
-        <div className="p-6 space-y-5">
-          {/* Öğrenci */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1.5">Öğrenci</label>
-            <select
-              value={form.student_id}
-              onChange={e => setForm({ ...form, student_id: e.target.value })}
-              disabled={isEdit}
-              className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none transition-all text-sm disabled:bg-gray-50 disabled:text-gray-400"
-            >
-              <option value="">Öğrenci seçin...</option>
-              {students.map(s => (
-                <option key={s.id} value={s.id}>{s.name}</option>
+        <Choice
+          label="Ders tipi"
+          value={form.lesson_type}
+          onChange={lesson_type => setForm({ ...form, lesson_type })}
+          options={[
+            { value: 'face_to_face', label: 'Yüz yüze' },
+            { value: 'online', label: 'Online' },
+          ]}
+        />
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="Tarih">
+            <input type="date" value={form.lesson_date} onChange={e => setForm({ ...form, lesson_date: e.target.value })} className="field" />
+          </Field>
+          <Field label="Saat">
+            <select value={form.start_time} onChange={e => setForm({ ...form, start_time: e.target.value })} className="field">
+              {HOURS.map(h => (
+                <option key={h.value} value={h.value}>{h.label}</option>
               ))}
             </select>
-          </div>
-
-          {/* Ders Tipi */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1.5">Ders Tipi</label>
-            <div className="flex gap-2">
-              {[
-                { value: 'face_to_face', label: '🏫 Yüz Yüze', color: 'blue' },
-                { value: 'online', label: '💻 Online', color: 'teal' },
-              ].map(opt => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setForm({ ...form, lesson_type: opt.value })}
-                  className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
-                    form.lesson_type === opt.value
-                      ? opt.color === 'blue'
-                        ? 'border-blue-500 bg-blue-50 text-blue-700'
-                        : 'border-teal-500 bg-teal-50 text-teal-700'
-                      : 'border-gray-200 text-gray-500 hover:border-gray-300'
-                  }`}
-                >
-                  {opt.label}
-                </button>
+          </Field>
+          <Field label="Süre">
+            <select value={form.duration_minutes} onChange={e => setForm({ ...form, duration_minutes: Number(e.target.value) })} className="field">
+              {DURATIONS.map(d => (
+                <option key={d.value} value={d.value}>{d.label}</option>
               ))}
-            </div>
-          </div>
-
-          {/* Tarih & Saat */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1.5">Tarih</label>
-              <input
-                type="date"
-                value={form.lesson_date}
-                onChange={e => setForm({ ...form, lesson_date: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none transition-all text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1.5">Saat</label>
-              <select
-                value={form.start_time}
-                onChange={e => setForm({ ...form, start_time: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none transition-all text-sm"
-              >
-                {HOURS.map(h => (
-                  <option key={h.value} value={h.value}>{h.label}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Süre & Ücret */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1.5">Süre</label>
-              <select
-                value={form.duration_minutes}
-                onChange={e => setForm({ ...form, duration_minutes: Number(e.target.value) })}
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none transition-all text-sm"
-              >
-                {DURATIONS.map(d => (
-                  <option key={d.value} value={d.value}>{d.label}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1.5">Ücret (₺)</label>
-              <input
-                type="number" min="0" step="1"
-                value={form.price}
-                onChange={e => {
-                  setForm({ ...form, price: e.target.value });
-                  setAutoFilled(false);
-                }}
-                placeholder="0"
-                className={`w-full px-4 py-2.5 rounded-xl border focus:ring-2 outline-none transition-all text-sm ${
-                  autoFilled
-                    ? 'border-emerald-300 focus:border-emerald-400 focus:ring-emerald-100 bg-emerald-50/40'
-                    : 'border-gray-200 focus:border-blue-400 focus:ring-blue-100'
-                }`}
-              />
-              {autoFilled && (
-                <p className="text-[11px] text-emerald-600 mt-1 flex items-center gap-1">
-                  ✓ Öğrenci profilinden otomatik getirildi — değiştirebilirsiniz
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Konu Notu */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1.5">Konu Notu <span className="text-gray-400 font-normal">(opsiyonel)</span></label>
+            </select>
+          </Field>
+          <Field label="Ücret (₺)" hint={autoFilled ? 'Öğrencinin varsayılan ücreti yazıldı, değiştirebilirsiniz.' : undefined}>
             <input
-              type="text"
-              value={form.subject}
-              onChange={e => setForm({ ...form, subject: e.target.value })}
-              placeholder="Örn: Türev, Integral..."
-              className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none transition-all text-sm"
+              type="number" min="0" step="1"
+              value={form.price}
+              onChange={e => {
+                setForm({ ...form, price: e.target.value });
+                setAutoFilled(false);
+              }}
+              className="field"
             />
-          </div>
-
-          {/* Haftalık Tekrar */}
-          {!isEdit && (
-            <label className="flex items-center gap-3 p-3 rounded-xl border border-gray-200 hover:border-blue-300 cursor-pointer transition-all">
-              <input
-                type="checkbox"
-                checked={form.is_recurring}
-                onChange={e => setForm({ ...form, is_recurring: e.target.checked })}
-                className="w-4 h-4 rounded accent-blue-600"
-              />
-              <div>
-                <span className="text-sm font-semibold text-gray-700">🔁 Haftalık Tekrar</span>
-                <p className="text-xs text-gray-400 mt-0.5">12 hafta boyunca her hafta aynı gün ve saatte oluşturulur</p>
-              </div>
-            </label>
-          )}
-
-          {/* Tekrar eden ders düzenlemesinde */}
-          {isEdit && editLesson?.is_recurring && (
-            <label className="flex items-center gap-3 p-3 rounded-xl border border-amber-200 bg-amber-50 cursor-pointer transition-all">
-              <input
-                type="checkbox"
-                checked={applyToFuture}
-                onChange={e => setApplyToFuture(e.target.checked)}
-                className="w-4 h-4 rounded accent-amber-600"
-              />
-              <div>
-                <span className="text-sm font-semibold text-amber-700">Sonraki haftalara da uygulansın mı?</span>
-                <p className="text-xs text-amber-500 mt-0.5">Bu değişiklik tüm gelecek derslere uygulanır</p>
-              </div>
-            </label>
-          )}
-
-          {/* Kaydet */}
-          <div className="flex gap-3 pt-2">
-            <button onClick={onClose} className="flex-1 py-2.5 text-sm font-semibold text-gray-500 rounded-xl border border-gray-200 hover:bg-gray-50 transition-all">
-              İptal
-            </button>
-            <button
-              onClick={handleSubmit}
-              disabled={saving || !form.student_id || !form.price}
-              className="flex-1 py-2.5 text-sm font-semibold text-white bg-gray-900 rounded-xl hover:bg-gray-800 active:scale-[0.97] transition-all disabled:opacity-40 shadow-sm"
-            >
-              {saving ? 'Kaydediliyor...' : isEdit ? '✏️ Güncelle' : '📅 Ekle'}
-            </button>
-          </div>
+          </Field>
         </div>
+
+        <Field label="Konu" optional>
+          <input type="text" value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} placeholder="Örn: Türev" className="field" />
+        </Field>
+
+        {!isEdit && (
+          <Checkbox
+            label="Her hafta tekrarla"
+            hint="12 hafta boyunca aynı gün ve saate eklenir."
+            checked={form.is_recurring}
+            onChange={e => setForm({ ...form, is_recurring: e.target.checked })}
+          />
+        )}
+
+        {isEdit && editLesson?.is_recurring && (
+          <Checkbox
+            label="Sonraki haftalara da uygula"
+            hint="Değişiklik, bu dersin gelecekteki tüm tekrarlarına uygulanır."
+            checked={applyToFuture}
+            onChange={e => setApplyToFuture(e.target.checked)}
+          />
+        )}
       </div>
-    </div>
+
+      <DialogActions>
+        <Button onClick={handleSubmit} disabled={saving || !form.student_id || !form.price}>
+          {saving ? 'Kaydediliyor…' : isEdit ? 'Değişiklikleri kaydet' : 'Dersi ekle'}
+        </Button>
+        <LinkButton onClick={onClose}>Vazgeç</LinkButton>
+      </DialogActions>
+    </Dialog>
   );
 }

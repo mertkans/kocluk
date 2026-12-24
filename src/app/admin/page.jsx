@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { assignmentSummary, Empty, Figures, LinkButton, Loading, Page, PageTitle, Section } from '@/components/ui';
 
 export default function AdminPage() {
     const [teachers, setTeachers] = useState([]);
@@ -48,138 +49,91 @@ export default function AdminPage() {
         setDeleteLoading(null);
     };
 
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center h-64">
-                <div className="animate-pulse text-gray-400">Yükleniyor...</div>
-            </div>
-        );
-    }
+    if (loading) return <Loading />;
 
     return (
-        <div className="max-w-5xl mx-auto space-y-8">
-            <h1 className="text-2xl font-bold text-gray-900">📊 Yönetici Paneli</h1>
+        <Page>
+            <PageTitle>Yönetim</PageTitle>
 
-            {/* İstatistik Kartları */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <StatCard label="Öğretmenler" value={teachers.length} icon="👨‍🏫" color="blue" />
-                <StatCard label="Öğrenciler" value={students.length} icon="👨‍🎓" color="emerald" />
-                <StatCard label="Ödevler" value={assignments.length} icon="📋" color="purple" />
-            </div>
+            <Figures
+                items={[
+                    { label: 'Öğretmen', value: teachers.length },
+                    { label: 'Öğrenci', value: students.length },
+                    { label: 'Ödev', value: assignments.length },
+                ]}
+            />
 
-            {/* Öğretmenler */}
-            <Section title="👨‍🏫 Öğretmenler">
-                {teachers.length === 0 ? (
-                    <EmptyState text="Henüz kayıtlı öğretmen yok." />
-                ) : (
-                    <div className="space-y-2">
-                        {teachers.map((t) => (
-                            <UserRow
-                                key={t.id}
-                                user={t}
-                                subtitle={t.email}
-                                onDelete={() => handleDelete(t.id, t.name)}
-                                isDeleting={deleteLoading === t.id}
-                            />
-                        ))}
-                    </div>
+            <Section title="Öğretmenler">
+                {teachers.length === 0 ? <Empty>Henüz kayıtlı öğretmen yok.</Empty> : (
+                    <UserTable users={teachers} onDelete={handleDelete} deletingId={deleteLoading} />
                 )}
             </Section>
 
-            {/* Öğrenciler */}
-            <Section title="👨‍🎓 Öğrenciler">
-                {students.length === 0 ? (
-                    <EmptyState text="Henüz kayıtlı öğrenci yok." />
-                ) : (
-                    <div className="space-y-2">
-                        {students.map((s) => (
-                            <UserRow
-                                key={s.id}
-                                user={s}
-                                subtitle={`${s.class_level || 'Sınıf belirtilmemiş'} · ${s.email}`}
-                                onDelete={() => handleDelete(s.id, s.name)}
-                                isDeleting={deleteLoading === s.id}
-                            />
-                        ))}
-                    </div>
+            <Section title="Öğrenciler">
+                {students.length === 0 ? <Empty>Henüz kayıtlı öğrenci yok.</Empty> : (
+                    <UserTable users={students} withClass onDelete={handleDelete} deletingId={deleteLoading} />
                 )}
             </Section>
 
-            {/* Ödevler */}
-            <Section title="📋 Tüm Ödevler">
-                {assignments.length === 0 ? (
-                    <EmptyState text="Henüz oluşturulmuş ödev yok." />
-                ) : (
-                    <div className="space-y-2">
-                        {assignments.map((a) => (
-                            <div key={a.id} className="flex items-center justify-between bg-white rounded-xl px-4 py-3 border border-gray-100">
-                                <div>
-                                    <p className="font-medium text-gray-800 text-sm">{a.title}</p>
-                                    <p className="text-xs text-gray-400 mt-0.5">
-                                        {a.question_count} soru · {a.option_count} şık · Öğretmen: {a.users?.name || '—'}
-                                    </p>
-                                </div>
+            <Section title="Tüm ödevler">
+                {assignments.length === 0 ? <Empty>Henüz oluşturulmuş ödev yok.</Empty> : (
+                    <table className="tbl">
+                        <thead>
+                            <tr>
+                                <th>Ödev</th>
+                                <th className="hidden sm:table-cell">İçerik</th>
+                                <th>Öğretmen</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {assignments.map((a) => (
+                                <tr key={a.id}>
+                                    <td>
+                                        <span className="row-name">{a.title}</span>
+                                        <div className="text-caption sm:hidden">{assignmentSummary(a)}</div>
+                                    </td>
+                                    <td className="hidden sm:table-cell">{assignmentSummary(a)}</td>
+                                    <td>{a.users?.name || 'Bilinmiyor'}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
+            </Section>
+        </Page>
+    );
+}
+
+function UserTable({ users, withClass = false, onDelete, deletingId }) {
+    return (
+        <table className="tbl">
+            <thead>
+                <tr>
+                    <th>Ad soyad</th>
+                    <th className="hidden sm:table-cell">E-posta</th>
+                    {withClass && <th className="hidden sm:table-cell">Sınıf</th>}
+                    <th className="act"><span className="sr-only">İşlemler</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {users.map((u) => (
+                    <tr key={u.id}>
+                        <td>
+                            <span className="row-name">{u.name}</span>
+                            <div className="text-caption [overflow-wrap:anywhere] sm:hidden">
+                                {withClass && `${u.class_level || 'Sınıfsız'}, `}{u.email}
                             </div>
-                        ))}
-                    </div>
-                )}
-            </Section>
-        </div>
-    );
-}
-
-function StatCard({ label, value, icon, color }) {
-    const colors = {
-        blue: 'bg-blue-50 text-blue-700',
-        emerald: 'bg-emerald-50 text-emerald-700',
-        purple: 'bg-purple-50 text-purple-700',
-    };
-    return (
-        <div className="bg-white rounded-xl border border-gray-100 p-5">
-            <div className="flex items-center justify-between">
-                <div>
-                    <p className="text-xs text-gray-400 font-medium uppercase tracking-wider">{label}</p>
-                    <p className="text-3xl font-bold text-gray-900 mt-1">{value}</p>
-                </div>
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-xl ${colors[color]}`}>
-                    {icon}
-                </div>
-            </div>
-        </div>
-    );
-}
-
-function Section({ title, children }) {
-    return (
-        <div>
-            <h2 className="text-lg font-bold text-gray-800 mb-3">{title}</h2>
-            {children}
-        </div>
-    );
-}
-
-function UserRow({ user, subtitle, onDelete, isDeleting }) {
-    return (
-        <div className="flex items-center justify-between bg-white rounded-xl px-4 py-3 border border-gray-100">
-            <div className="min-w-0">
-                <p className="font-medium text-gray-800 text-sm truncate">{user.name}</p>
-                <p className="text-xs text-gray-400 mt-0.5 truncate">{subtitle}</p>
-            </div>
-            <button
-                onClick={onDelete}
-                disabled={isDeleting}
-                className="ml-3 shrink-0 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100 transition-all disabled:opacity-50"
-            >
-                {isDeleting ? '...' : 'Sil'}
-            </button>
-        </div>
-    );
-}
-
-function EmptyState({ text }) {
-    return (
-        <div className="bg-white rounded-xl border border-dashed border-gray-200 p-8 text-center text-gray-400 text-sm">
-            {text}
-        </div>
+                        </td>
+                        <td className="hidden [overflow-wrap:anywhere] sm:table-cell">{u.email}</td>
+                        {withClass && <td className="hidden sm:table-cell">{u.class_level || 'Belirtilmemiş'}</td>}
+                        <td className="act">
+                            <LinkButton onClick={() => onDelete(u.id, u.name)} disabled={deletingId === u.id}>
+                                {deletingId === u.id ? 'Siliniyor…' : 'Sil'}
+                            </LinkButton>
+                        </td>
+                    </tr>
+                ))}
+            </tbody>
+        </table>
     );
 }

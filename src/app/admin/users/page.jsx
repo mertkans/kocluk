@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { Button, Choice, Empty, Field, LinkButton, Loading, Notice, Page, PageTitle, Panel } from '@/components/ui';
 
 export default function AdminUsersPage() {
     const [users, setUsers] = useState([]);
@@ -54,7 +55,7 @@ export default function AdminUsersPage() {
             });
             const data = await res.json();
             if (data.success) {
-                setFormSuccess(`✅ "${data.teacher.name}" öğretmen olarak eklendi.`);
+                setFormSuccess(`${data.teacher.name} öğretmen olarak eklendi.`);
                 setFormData({ name: '', email: '', password: '' });
                 fetchUsers();
             } else {
@@ -67,114 +68,94 @@ export default function AdminUsersPage() {
     };
 
     const roleLabels = { admin: 'Yönetici', teacher: 'Öğretmen', student: 'Öğrenci' };
-    const roleColors = {
-        admin: 'bg-purple-100 text-purple-700',
-        teacher: 'bg-blue-100 text-blue-700',
-        student: 'bg-emerald-100 text-emerald-700',
-    };
 
     const filtered = filter === 'all' ? users : users.filter((u) => u.role === filter);
 
-    if (loading) {
-        return <div className="flex items-center justify-center h-64"><div className="animate-pulse text-gray-400">Yükleniyor...</div></div>;
-    }
+    if (loading) return <Loading />;
 
     return (
-        <div className="max-w-3xl mx-auto space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <h1 className="text-2xl font-bold text-gray-900">👥 Kullanıcı Yönetimi</h1>
-                <button
-                    onClick={() => { setShowForm(!showForm); setFormError(''); setFormSuccess(''); }}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-gray-900 text-white font-semibold rounded-xl shadow-sm hover:bg-gray-800 active:scale-[0.98] transition-all text-sm"
-                >
-                    {showForm ? '✕ İptal' : '👨‍🏫 Öğretmen Ekle'}
-                </button>
-            </div>
+        <Page>
+            <PageTitle
+                actions={!showForm && <Button onClick={() => { setShowForm(true); setFormError(''); setFormSuccess(''); }}>Öğretmen ekle</Button>}
+            >
+                Kullanıcılar
+            </PageTitle>
 
-            {/* Öğretmen Ekleme Formu */}
             {showForm && (
-                <div className="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6 shadow-sm">
-                    <h2 className="text-base font-bold text-gray-800 mb-4">Yeni Öğretmen Kaydı</h2>
+                <Panel className="max-w-[842px]">
+                    <h2 className="mb-6 text-title capitalize">Yeni öğretmen</h2>
+                    {formError && <div className="mb-6"><Notice>{formError}</Notice></div>}
+                    {formSuccess && <div className="mb-6"><Notice tone="success">{formSuccess}</Notice></div>}
 
-                    {formError && (
-                        <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-100 text-red-600 text-sm">{formError}</div>
-                    )}
-                    {formSuccess && (
-                        <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-100 text-emerald-700 text-sm">{formSuccess}</div>
-                    )}
-
-                    <form onSubmit={handleAddTeacher} className="space-y-4">
-                        <div>
-                            <label className="block text-sm font-medium text-gray-600 mb-1">Ad Soyad *</label>
-                            <input type="text" required value={formData.name}
-                                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                placeholder="Öğretmen adı soyadı"
-                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none transition-all text-sm"
-                            />
+                    <form onSubmit={handleAddTeacher}>
+                        <div className="grid gap-5 sm:grid-cols-2">
+                            <Field label="Ad soyad" className="sm:col-span-2">
+                                <input type="text" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="field" />
+                            </Field>
+                            <Field label="E-posta">
+                                <input type="email" required value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} className="field" />
+                            </Field>
+                            <Field label="Şifre" hint="En az 6 karakter">
+                                <input type="text" required minLength={6} autoComplete="off" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} className="field" />
+                            </Field>
                         </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-600 mb-1">Email *</label>
-                            <input type="email" required value={formData.email}
-                                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                                placeholder="ogretmen@email.com"
-                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none transition-all text-sm"
-                            />
+                        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+                            <Button type="submit" disabled={formLoading}>{formLoading ? 'Kaydediliyor…' : 'Öğretmeni kaydet'}</Button>
+                            <LinkButton onClick={() => { setShowForm(false); setFormError(''); setFormSuccess(''); }}>{formSuccess ? 'Kapat' : 'Vazgeç'}</LinkButton>
                         </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-600 mb-1">Şifre *</label>
-                            <input type="text" required minLength={6} value={formData.password}
-                                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                                placeholder="En az 6 karakter"
-                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none transition-all text-sm"
-                            />
-                        </div>
-                        <button type="submit" disabled={formLoading}
-                            className="w-full py-3 bg-blue-600 text-white font-semibold rounded-xl shadow-sm hover:bg-blue-700 active:scale-[0.98] transition-all disabled:opacity-50 text-sm"
-                        >
-                            {formLoading ? 'Oluşturuluyor...' : '👨‍🏫 Öğretmeni Kaydet'}
-                        </button>
                     </form>
-                </div>
+                </Panel>
             )}
 
-            {/* Filtre */}
-            <div className="flex gap-2 flex-wrap">
-                {['all', 'teacher', 'student'].map((f) => (
-                    <button key={f} onClick={() => setFilter(f)}
-                        className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${filter === f ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}
-                    >
-                        {f === 'all' ? `Tümü (${users.length})` : `${roleLabels[f]} (${users.filter(u => u.role === f).length})`}
-                    </button>
-                ))}
-            </div>
+            <div>
+                <div className="mb-6">
+                    <Choice
+                        label="Kullanıcı türü"
+                        hideLabel
+                        value={filter}
+                        onChange={setFilter}
+                        options={[
+                            { value: 'all', label: `Tümü (${users.length})` },
+                            { value: 'teacher', label: `Öğretmen (${users.filter(u => u.role === 'teacher').length})` },
+                            { value: 'student', label: `Öğrenci (${users.filter(u => u.role === 'student').length})` },
+                        ]}
+                    />
+                </div>
 
-            {/* Kullanıcı Listesi */}
-            <div className="space-y-2">
                 {filtered.length === 0 ? (
-                    <div className="bg-white rounded-xl border border-dashed border-gray-200 p-8 text-center text-gray-400 text-sm">
-                        Bu filtrede kullanıcı bulunamadı.
-                    </div>
-                ) : filtered.map((u) => (
-                    <div key={u.id} className="flex items-center justify-between bg-white rounded-xl px-4 py-3 border border-gray-100">
-                        <div className="min-w-0 flex items-center gap-3">
-                            <span className={`shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full ${roleColors[u.role]}`}>
-                                {roleLabels[u.role]}
-                            </span>
-                            <div className="min-w-0">
-                                <p className="font-medium text-gray-800 text-sm truncate">{u.name}</p>
-                                <p className="text-xs text-gray-400 truncate">{u.email}</p>
-                            </div>
-                        </div>
-                        {u.role !== 'admin' && (
-                            <button onClick={() => handleDelete(u.id, u.name)} disabled={deleteLoading === u.id}
-                                className="ml-3 shrink-0 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100 transition-all disabled:opacity-50"
-                            >
-                                {deleteLoading === u.id ? '...' : 'Sil'}
-                            </button>
-                        )}
-                    </div>
-                ))}
+                    <Empty>Bu türde kullanıcı yok.</Empty>
+                ) : (
+                    <table className="tbl">
+                        <thead>
+                            <tr>
+                                <th>Ad soyad</th>
+                                <th className="hidden sm:table-cell">E-posta</th>
+                                <th className="hidden sm:table-cell">Tür</th>
+                                <th className="act"><span className="sr-only">İşlemler</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {filtered.map((u) => (
+                                <tr key={u.id}>
+                                    <td>
+                                        <span className="row-name">{u.name}</span>
+                                        <div className="text-caption [overflow-wrap:anywhere] sm:hidden">{roleLabels[u.role]}, {u.email}</div>
+                                    </td>
+                                    <td className="hidden [overflow-wrap:anywhere] sm:table-cell">{u.email}</td>
+                                    <td className="hidden sm:table-cell">{roleLabels[u.role]}</td>
+                                    <td className="act">
+                                        {u.role !== 'admin' && (
+                                            <LinkButton onClick={() => handleDelete(u.id, u.name)} disabled={deleteLoading === u.id}>
+                                                {deleteLoading === u.id ? 'Siliniyor…' : 'Sil'}
+                                            </LinkButton>
+                                        )}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
             </div>
-        </div>
+        </Page>
     );
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthProvider';
 import { supabase } from '@/lib/supabaseClient';
 import Link from 'next/link';
+import { Empty, Figures, LinkButton, lira, Loading, Page, PageTitle } from '@/components/ui';
 
 export default function PaymentsOverviewPage() {
     const { profile } = useAuth();
@@ -70,13 +71,7 @@ export default function PaymentsOverviewPage() {
         setLoading(false);
     };
 
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center h-64">
-                <div className="animate-pulse text-gray-400">Yükleniyor...</div>
-            </div>
-        );
-    }
+    if (loading) return <Loading />;
 
     // Genel toplamlar
     const totalLessons = rows.reduce((s, r) => s + r.lessonCount, 0);
@@ -86,100 +81,59 @@ export default function PaymentsOverviewPage() {
     const debtorCount = rows.filter(r => r.balance < 0).length;
 
     return (
-        <div className="max-w-3xl mx-auto space-y-6">
-            <div>
-                <h1 className="text-2xl font-bold text-gray-900">💰 Ödeme Takibi</h1>
-                <p className="text-sm text-gray-400 mt-0.5">Tüm öğrencilerin ders ve ödeme özeti</p>
-            </div>
+        <Page>
+            <PageTitle lead="Ders ve ödeme eklemek için öğrencinin adına tıklayın.">Ödemeler</PageTitle>
 
-            {/* Genel Özet Kartlar */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="bg-white rounded-xl border border-gray-100 p-4 text-center shadow-sm">
-                    <p className="text-2xl font-bold text-gray-900">{totalLessons}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">Toplam Ders</p>
-                </div>
-                <div className="bg-white rounded-xl border border-gray-100 p-4 text-center shadow-sm">
-                    <p className="text-2xl font-bold text-gray-700">{totalCharged.toLocaleString('tr-TR')}₺</p>
-                    <p className="text-xs text-gray-400 mt-0.5">Toplam Ücret</p>
-                </div>
-                <div className="bg-white rounded-xl border border-gray-100 p-4 text-center shadow-sm">
-                    <p className="text-2xl font-bold text-emerald-600">{totalPaid.toLocaleString('tr-TR')}₺</p>
-                    <p className="text-xs text-gray-400 mt-0.5">Toplam Ödenen</p>
-                </div>
-                <div className={`rounded-xl border p-4 text-center shadow-sm ${totalDebt > 0 ? 'bg-red-50 border-red-100' : 'bg-white border-gray-100'}`}>
-                    <p className={`text-2xl font-bold ${totalDebt > 0 ? 'text-red-600' : 'text-gray-500'}`}>
-                        {totalDebt.toLocaleString('tr-TR')}₺
-                    </p>
-                    <p className={`text-xs mt-0.5 ${totalDebt > 0 ? 'text-red-400' : 'text-gray-400'}`}>
-                        Ödenmemiş{debtorCount > 0 ? ` (${debtorCount} öğrenci)` : ''}
-                    </p>
-                </div>
-            </div>
-
-            {/* Öğrenci Listesi */}
             {rows.length === 0 ? (
-                <div className="bg-white rounded-xl border border-dashed border-gray-200 p-10 text-center">
-                    <p className="text-gray-400 text-sm">Henüz ders kaydı girilmemiş.</p>
-                    <p className="text-gray-400 text-xs mt-1">
-                        Öğrenci profillerine giderek ders ve ödeme ekleyin.
-                    </p>
-                </div>
+                <Empty action={<LinkButton href="/teacher/students">Öğrenci ekleyin</LinkButton>}>Henüz öğrenciniz yok.</Empty>
             ) : (
-                <div className="space-y-2">
-                    <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider px-1">Öğrenciler</h2>
+                <>
+                    <Figures
+                        items={[
+                            { label: 'Ders', value: totalLessons },
+                            { label: 'Toplam ücret', value: lira(totalCharged) },
+                            { label: 'Ödenen', value: lira(totalPaid) },
+                            {
+                                label: debtorCount > 0 ? `Kalan borç (${debtorCount} öğrenci)` : 'Kalan borç',
+                                value: lira(totalDebt),
+                                color: totalDebt > 0 ? 'text-error-text' : undefined,
+                            },
+                        ]}
+                    />
 
-                    {/* Borçlular önce, sonra alacaklılar/eşitler */}
-                    {rows.map(student => {
-                        const hasDebt = student.balance < 0;
-                        const hasCredit = student.balance > 0;
-                        return (
-                            <Link
-                                key={student.id}
-                                href={`/teacher/students/${student.id}/lessons`}
-                                className={`flex items-center justify-between px-4 py-4 rounded-xl border transition-all hover:shadow-md group ${
-                                    hasDebt
-                                        ? 'bg-white border-red-100 hover:border-red-200'
-                                        : hasCredit
-                                        ? 'bg-emerald-50/40 border-emerald-100 hover:border-emerald-200'
-                                        : 'bg-white border-gray-100 hover:border-gray-200'
-                                }`}
-                            >
-                                {/* Sol: isim + ders sayısı */}
-                                <div className="min-w-0">
-                                    <p className="font-semibold text-gray-800 text-sm group-hover:text-blue-700 transition-colors truncate">
-                                        {student.name}
-                                    </p>
-                                    <div className="flex items-center gap-3 mt-1 flex-wrap">
-                                        <span className="text-xs text-gray-400">
-                                            📚 {student.lessonCount} ders
-                                        </span>
-                                        <span className="text-xs text-gray-400">
-                                            Toplam: {student.totalCharged.toLocaleString('tr-TR')}₺
-                                        </span>
-                                        <span className="text-xs text-emerald-600">
-                                            Ödenen: {student.totalPaid.toLocaleString('tr-TR')}₺
-                                        </span>
-                                    </div>
-                                </div>
-
-                                {/* Sağ: bakiye */}
-                                <div className="shrink-0 ml-4 text-right">
-                                    <p className={`text-base font-black ${
-                                        hasDebt ? 'text-red-600' : hasCredit ? 'text-emerald-600' : 'text-gray-400'
-                                    }`}>
-                                        {hasDebt ? '' : hasCredit ? '+' : ''}{student.balance.toLocaleString('tr-TR')}₺
-                                    </p>
-                                    <p className={`text-[10px] font-semibold uppercase tracking-wide mt-0.5 ${
-                                        hasDebt ? 'text-red-400' : hasCredit ? 'text-emerald-400' : 'text-gray-300'
-                                    }`}>
-                                        {hasDebt ? 'Borç' : hasCredit ? 'Alacak' : 'Denkleşti'}
-                                    </p>
-                                </div>
-                            </Link>
-                        );
-                    })}
-                </div>
+                    <table className="tbl">
+                        <thead>
+                            <tr>
+                                <th>Öğrenci</th>
+                                <th className="num hidden sm:table-cell">Ders</th>
+                                <th className="num hidden md:table-cell">Toplam ücret</th>
+                                <th className="num hidden md:table-cell">Ödenen</th>
+                                <th className="num">Durum</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map(student => (
+                                <tr key={student.id}>
+                                    <td>
+                                        <Link href={`/teacher/students/${student.id}/lessons`} className="row-name">{student.name}</Link>
+                                        <div className="text-caption md:hidden">{student.lessonCount} ders, {lira(student.totalPaid)} ödendi</div>
+                                    </td>
+                                    <td className="num hidden sm:table-cell">{student.lessonCount}</td>
+                                    <td className="num hidden md:table-cell">{lira(student.totalCharged)}</td>
+                                    <td className="num hidden md:table-cell">{lira(student.totalPaid)}</td>
+                                    <td className="num"><Balance value={student.balance} /></td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </>
             )}
-        </div>
+        </Page>
     );
+}
+
+function Balance({ value }) {
+    if (value < 0) return <span className="text-error-text">{lira(-value)} borç</span>;
+    if (value > 0) return <span className="text-success-text">{lira(value)} fazla ödeme</span>;
+    return 'Borcu yok';
 }

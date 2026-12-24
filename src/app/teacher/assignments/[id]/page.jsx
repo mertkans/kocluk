@@ -6,50 +6,8 @@ import { useAuth } from '@/context/AuthProvider';
 import { supabase } from '@/lib/supabaseClient';
 import OpticalForm from '@/components/OpticalForm';
 import { getAssignmentTests } from '@/lib/evaluate';
-import dynamic from 'next/dynamic';
-
-const BarChartComponent = dynamic(() => import('recharts').then(mod => {
-    const { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } = mod;
-    return function Chart({ data }) {
-        return (
-            <ResponsiveContainer width="100%" height={250}>
-                <BarChart data={data}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                    <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                    <YAxis tick={{ fontSize: 12 }} />
-                    <Tooltip />
-                    <Bar dataKey="value" fill="#3b82f6" radius={[6, 6, 0, 0]} />
-                </BarChart>
-            </ResponsiveContainer>
-        );
-    };
-}), { ssr: false });
-
-const HorizontalBarComponent = dynamic(() => import('recharts').then(mod => {
-    const { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } = mod;
-    return function HBar({ data }) {
-        const getColor = (val) => {
-            if (val >= 70) return '#10b981';
-            if (val >= 40) return '#f59e0b';
-            return '#ef4444';
-        };
-        return (
-            <ResponsiveContainer width="100%" height={Math.max(200, data.length * 40)}>
-                <BarChart data={data} layout="vertical" margin={{ left: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                    <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" />
-                    <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={120} />
-                    <Tooltip formatter={(v) => `%${v}`} />
-                    <Bar dataKey="value" radius={[0, 6, 6, 0]}>
-                        {data.map((entry, idx) => (
-                            <Cell key={idx} fill={getColor(entry.value)} />
-                        ))}
-                    </Bar>
-                </BarChart>
-            </ResponsiveContainer>
-        );
-    };
-}), { ssr: false });
+import Link from 'next/link';
+import { Empty, Figures, LinkButton, Loading, Page, PageTitle, Panel, Score, scoreColor, Section, TopicTable } from '@/components/ui';
 
 export default function AssignmentDetailPage() {
     const { id } = useParams();
@@ -99,13 +57,7 @@ export default function AssignmentDetailPage() {
         setLoading(false);
     };
 
-    if (loading || !assignment) {
-        return (
-            <div className="flex items-center justify-center h-64">
-                <div className="animate-pulse text-gray-400">Yükleniyor...</div>
-            </div>
-        );
-    }
+    if (loading || !assignment) return <Loading />;
 
     // Test listesini çıkar
     const tests = getAssignmentTests(assignment);
@@ -186,124 +138,124 @@ export default function AssignmentDetailPage() {
             .map(([topicId, info]) => {
                 const topic = topics.find((t) => t.id === topicId);
                 return {
+                    id: topicId,
                     name: topic?.name || 'Bilinmeyen',
-                    value: info.total > 0 ? Math.round((info.correct / info.total) * 100) : 0,
-                    questionCount: info.questions.length,
+                    percentage: info.total > 0 ? Math.round((info.correct / info.total) * 100) : 0,
                     correct: info.correct,
                     total: info.total,
                 };
             })
-            .sort((a, b) => a.value - b.value);
+            .sort((a, b) => a.percentage - b.percentage);
     })();
 
+    const maxBucket = Math.max(1, ...scoreDistribution.map((b) => b.value));
+
     return (
-        <div className="max-w-4xl mx-auto space-y-6">
-            <div>
-                <h1 className="text-2xl font-bold text-gray-900">{assignment.title}</h1>
-                <p className="text-sm text-gray-400 mt-1">
-                    {isMultiTest ? `${tests.length} test · ` : ''}{totalQuestions} soru
-                    {!isMultiTest && ` · ${assignment.option_count} şık`}
-                </p>
-            </div>
+        <Page>
+            <PageTitle
+                titleCase={false}
+                back={{ href: '/teacher/assignments', label: 'Ödevler' }}
+                lead={`${isMultiTest ? `${tests.length} test, ` : ''}${totalQuestions} soru${!isMultiTest ? `, ${assignment.option_count} şık` : ''}`}
+                actions={<LinkButton href={`/teacher/assignments/${id}/edit`}>Ödevi düzenle</LinkButton>}
+            >
+                {assignment.title}
+            </PageTitle>
 
-            {/* İstatistik Kartları */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="bg-white rounded-xl border border-gray-100 p-4 text-center">
-                    <p className="text-2xl font-bold text-gray-900">{assignedStudents.length}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">Atanan</p>
-                </div>
-                <div className="bg-white rounded-xl border border-gray-100 p-4 text-center">
-                    <p className="text-2xl font-bold text-emerald-600">{submittedCount}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">Teslim</p>
-                </div>
-                <div className="bg-white rounded-xl border border-gray-100 p-4 text-center">
-                    <p className="text-2xl font-bold text-amber-600">{assignedStudents.length - submittedCount}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">Bekleyen</p>
-                </div>
-                <div className="bg-white rounded-xl border border-gray-100 p-4 text-center">
-                    <p className="text-2xl font-bold text-blue-600">%{avgScore}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">Ort. Başarı</p>
-                </div>
-            </div>
+            <Figures
+                items={[
+                    { label: 'Atanan', value: assignedStudents.length },
+                    { label: 'Teslim eden', value: submittedCount },
+                    { label: 'Bekleyen', value: assignedStudents.length - submittedCount },
+                    ...(submittedCount > 0 ? [{ label: 'Ortalama başarı', value: `%${avgScore}`, color: scoreColor(avgScore) }] : []),
+                ]}
+            />
 
-            {/* Puan Dağılımı Grafiği */}
-            {submissions.length > 0 && (
-                <div className="bg-white rounded-2xl border border-gray-100 p-5">
-                    <h2 className="text-sm font-bold text-gray-700 mb-4">📈 Puan Dağılımı</h2>
-                    <BarChartComponent data={scoreDistribution} />
-                </div>
-            )}
+            <Section title="Öğrenci sonuçları">
+                {assignedStudents.length === 0 ? (
+                    <Empty>Bu ödev henüz bir öğrenciye atanmamış.</Empty>
+                ) : (
+                    <table className="tbl">
+                        <thead>
+                            <tr>
+                                <th>Öğrenci</th>
+                                <th className="hidden sm:table-cell">Teslim</th>
+                                <th className="num">Sonuç</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {assignedStudents.map((as) => {
+                                const submission = submissions.find((s) => s.student_id === as.student_id);
+                                const student = as.users;
+                                const isLate = submission && assignment.due_date && new Date(submission.submitted_at) > new Date(assignment.due_date);
+                                return (
+                                    <tr key={as.student_id}>
+                                        <td>
+                                            <Link href={`/teacher/students/${as.student_id}`} className="row-name">{student?.name}</Link>
+                                            {student?.class_level && <div className="text-caption">{student.class_level}</div>}
+                                            {isLate && <div className="text-caption text-error-text sm:hidden">Geç teslim</div>}
+                                        </td>
+                                        <td className="hidden sm:table-cell">
+                                            {submission ? new Date(submission.submitted_at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) : ''}
+                                            {isLate && <div className="text-caption text-error-text">Geç teslim</div>}
+                                        </td>
+                                        <td className="num">{submission ? <Score score={submission.score} /> : 'Bekliyor'}</td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                )}
+            </Section>
 
-            {/* Konu Bazlı Analiz */}
             {hasTopics && topicAnalysis.length > 0 && (
-                <div className="bg-white rounded-2xl border border-gray-100 p-5 space-y-4">
-                    <h2 className="text-sm font-bold text-gray-700">📊 Konu Bazlı Başarı Analizi</h2>
-
-                    {submissions.length > 0 ? (
-                        <>
-                            <HorizontalBarComponent data={topicAnalysis} />
-
-                            {/* Konu detay tablosu */}
-                            <div className="space-y-1.5 mt-4">
-                                {topicAnalysis.map((t) => (
-                                    <div
-                                        key={t.name}
-                                        className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-50"
-                                    >
-                                        <div className="flex items-center gap-2 min-w-0">
-                                            <div
-                                                className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                                                    t.value >= 70 ? 'bg-emerald-500' :
-                                                    t.value >= 40 ? 'bg-amber-500' : 'bg-red-500'
-                                                }`}
-                                            />
-                                            <span className="text-sm font-medium text-gray-700 truncate">{t.name}</span>
-                                            <span className="text-xs text-gray-400 shrink-0">({t.questionCount} soru)</span>
-                                        </div>
-                                        <span className={`text-sm font-bold shrink-0 ml-3 ${
-                                            t.value >= 70 ? 'text-emerald-600' :
-                                            t.value >= 40 ? 'text-amber-600' : 'text-red-600'
-                                        }`}>
-                                            %{t.value}
-                                        </span>
-                                    </div>
-                                ))}
-                            </div>
-                        </>
-                    ) : (
-                        <p className="text-sm text-gray-400 text-center py-4">
-                            Henüz teslim yok. Öğrenciler ödevlerini teslim ettikçe konu bazlı analiz burada görünecek.
-                        </p>
-                    )}
-                </div>
+                <Section title="Konu başarıları">
+                    <TopicTable rows={topicAnalysis} />
+                </Section>
             )}
 
-            {/* Cevap Anahtarı */}
-            <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-                <button
-                    onClick={() => setShowAnswerKey(!showAnswerKey)}
-                    className="w-full flex items-center justify-between px-5 py-4 hover:bg-gray-50 transition-all"
-                >
-                    <h2 className="text-sm font-bold text-gray-700">🔑 Cevap Anahtarı {isMultiTest ? `(${tests.length} test)` : ''}</h2>
-                    <span className="text-gray-400 text-xs">{showAnswerKey ? 'Gizle ▲' : 'Göster ▼'}</span>
-                </button>
+            {submissions.length > 0 && (
+                <Section title="Puan dağılımı">
+                    <table className="tbl">
+                        <thead>
+                            <tr>
+                                <th>Başarı yüzdesi</th>
+                                <th className="w-[60%]"><span className="sr-only">Öğrenci sayısı çubuğu</span></th>
+                                <th className="num">Öğrenci</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {scoreDistribution.map((bucket) => (
+                                <tr key={bucket.name}>
+                                    <td className="whitespace-nowrap text-ink">{bucket.name}</td>
+                                    <td>
+                                        <div className="h-5 bg-brand" style={{ width: `${(bucket.value / maxBucket) * 100}%` }} title={`${bucket.name}: ${bucket.value} öğrenci`} />
+                                    </td>
+                                    <td className="num text-ink">{bucket.value}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </Section>
+            )}
+
+            <Section
+                title="Cevap anahtarı"
+                aside={
+                    <LinkButton aria-expanded={showAnswerKey} onClick={() => setShowAnswerKey(!showAnswerKey)}>
+                        {showAnswerKey ? 'Gizle' : 'Göster'}
+                    </LinkButton>
+                }
+            >
                 {showAnswerKey && (
-                    <div className="border-t border-gray-50 p-4 space-y-6">
+                    <div className="space-y-4">
                         {tests.map((test, index) => {
                             const qt = test.question_topics || {};
-                            const testHasTopics = Object.values(qt).some(Boolean);
                             return (
-                                <div key={test.id}>
+                                <Panel key={test.id}>
                                     {isMultiTest && (
-                                        <div className="flex items-center gap-2 mb-3">
-                                            <div className="w-7 h-7 rounded-lg bg-blue-100 flex items-center justify-center">
-                                                <span className="text-blue-700 text-xs font-bold">{index + 1}</span>
-                                            </div>
-                                            <div>
-                                                <p className="text-sm font-semibold text-gray-700">{test.name || `Test ${index + 1}`}</p>
-                                                <p className="text-xs text-gray-400">{test.question_count} soru · {test.option_count} şık</p>
-                                            </div>
-                                        </div>
+                                        <p className="mb-4">
+                                            <span className="font-display text-ink">{test.name || `Test ${index + 1}`}</span>, {test.question_count} soru, {test.option_count} şık
+                                        </p>
                                     )}
                                     <OpticalForm
                                         questionCount={test.question_count}
@@ -311,66 +263,16 @@ export default function AssignmentDetailPage() {
                                         mode="teacher"
                                         initialAnswers={test.answer_key}
                                         readOnly={true}
-                                        showTopics={testHasTopics}
+                                        showTopics={Object.values(qt).some(Boolean)}
                                         topics={topics}
                                         questionTopics={qt}
                                     />
-                                    {isMultiTest && index < tests.length - 1 && (
-                                        <hr className="my-4 border-gray-100" />
-                                    )}
-                                </div>
+                                </Panel>
                             );
                         })}
                     </div>
                 )}
-            </div>
-
-            {/* Öğrenci Sonuçları */}
-            <div>
-                <h2 className="text-base font-bold text-gray-800 mb-3">👨‍🎓 Öğrenci Sonuçları</h2>
-                <div className="space-y-2">
-                    {assignedStudents.map((as) => {
-                        const submission = submissions.find((s) => s.student_id === as.student_id);
-                        const student = as.users;
-                        return (
-                            <div
-                                key={as.student_id}
-                                className="flex items-center justify-between bg-white rounded-xl px-4 py-3 border border-gray-100"
-                            >
-                                <div className="min-w-0">
-                                    <p className="font-medium text-gray-800 text-sm truncate">{student?.name}</p>
-                                    <p className="text-xs text-gray-400 mt-0.5">
-                                        {student?.class_level || ''}
-                                    </p>
-                                </div>
-                                {submission ? (
-                                    <div className="ml-3 shrink-0 flex items-center gap-3">
-                                        {assignment.due_date && new Date(submission.submitted_at) > new Date(assignment.due_date) && (
-                                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700 uppercase tracking-wide">
-                                                Geç Teslim
-                                            </span>
-                                        )}
-                                        <div className="text-right">
-                                            <div className={`text-sm font-bold ${submission.score?.percentage >= 70 ? 'text-emerald-600' :
-                                                    submission.score?.percentage >= 40 ? 'text-amber-600' : 'text-red-600'
-                                                }`}>
-                                                %{submission.score?.percentage}
-                                            </div>
-                                            <p className="text-xs text-gray-400 mt-0.5">
-                                                {submission.score?.correct}D / {submission.score?.incorrect}Y / {submission.score?.empty}B
-                                            </p>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <span className="ml-3 shrink-0 px-2.5 py-1 bg-amber-50 text-amber-600 text-xs font-medium rounded-full">
-                                        Bekliyor
-                                    </span>
-                                )}
-                            </div>
-                        );
-                    })}
-                </div>
-            </div>
-        </div>
+            </Section>
+        </Page>
     );
 }
