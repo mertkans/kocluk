@@ -1,4 +1,5 @@
 import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai';
+import { keepValidAnswers } from '@/lib/gradeLevel';
 import { requireRole } from '@/lib/apiAuth';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -29,10 +30,6 @@ const responseSchema = {
                         type: SchemaType.INTEGER,
                         description: 'Bu testteki toplam soru sayısı',
                     },
-                    option_count: {
-                        type: SchemaType.INTEGER,
-                        description: 'Kaç şık var (4 veya 5)',
-                    },
                     answers: {
                         type: SchemaType.ARRAY,
                         description: 'Her sorunun cevabı',
@@ -45,14 +42,14 @@ const responseSchema = {
                                 },
                                 a: {
                                     type: SchemaType.STRING,
-                                    description: 'Cevap harfi: A, B, C, D veya E',
+                                    description: 'Cevap harfi',
                                 },
                             },
                             required: ['q', 'a'],
                         },
                     },
                 },
-                required: ['test_number', 'question_count', 'option_count', 'answers'],
+                required: ['test_number', 'question_count', 'answers'],
             },
         },
     },
@@ -76,12 +73,17 @@ export async function POST(request) {
         const file = formData.get('file');
         const bookName = String(formData.get('bookName') ?? '').trim().slice(0, 200);
         const unitName = String(formData.get('unitName') ?? '').trim().slice(0, 200);
+        const optionCount = Number(formData.get('optionCount'));
 
         if (!(file instanceof File) || !bookName) {
             return Response.json(
                 { error: 'Dosya ve kitap adı zorunludur.' },
                 { status: 400 }
             );
+        }
+
+        if (![4, 5].includes(optionCount)) {
+            return Response.json({ error: 'Sınıf seviyesini seçin.' }, { status: 400 });
         }
 
         if (!SUPPORTED_MIME_TYPES.includes(file.type)) {
@@ -119,10 +121,9 @@ Görevin:
 1. Tablodaki TÜM testleri bul (TEST 1, TEST 2, ... şeklinde sıralanmış)
 2. Her test için soru numarası ve cevap harfini çıkar
 3. answers dizisi: her eleman {q: <soru_no>, a: "<cevap_harfi>"} formatında olmalı
-4. Cevap harfleri büyük harf (A, B, C, D veya E)
+4. Testler ${optionCount} şıklı; cevap harfleri büyük harf (${optionCount === 4 ? 'A, B, C veya D' : 'A, B, C, D veya E'})
 5. Boş/cevapsız sorular dahil edilmemeli
-6. option_count: 4 veya 5 (tablodaki maksimum şık sayısına göre)
-7. question_count: o testteki toplam soru sayısı
+6. question_count: o testteki toplam soru sayısı
 
 Örnek çıktı formatı:
 {
@@ -130,7 +131,6 @@ Görevin:
     {
       "test_number": 1,
       "question_count": 15,
-      "option_count": 5,
       "answers": [
         {"q": 1, "a": "B"},
         {"q": 2, "a": "D"},
@@ -175,7 +175,7 @@ Görevin:
             if (Array.isArray(t.answers)) {
                 for (const item of t.answers) {
                     if (item.q && item.a) {
-                        answerKey[String(item.q)] = item.a.toUpperCase();
+                        answerKey[String(item.q)] = item.a.trim().toUpperCase();
                     }
                 }
             }
@@ -184,8 +184,8 @@ Görevin:
                     ? `${bookName} - ${unitName} Test ${t.test_number}`
                     : `${bookName} Test ${t.test_number}`,
                 question_count: t.question_count,
-                option_count: t.option_count || 5,
-                answer_key: answerKey,
+                option_count: optionCount,
+                answer_key: keepValidAnswers(answerKey, optionCount),
             };
         });
 

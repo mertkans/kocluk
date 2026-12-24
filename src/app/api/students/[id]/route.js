@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { fail, findManagedStudent, ownsClass, parsePrice, requireRole, serverError, text } from '@/lib/apiAuth';
+import { parseGrade } from '@/lib/gradeLevel';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export async function PUT(request, { params }) {
@@ -11,7 +12,7 @@ export async function PUT(request, { params }) {
         const student = await findManagedStudent(profile, id);
         if (!student) return fail('Öğrenci bulunamadı.', 404);
 
-        const { name, phone, classId, email, defaultLessonPrice } = await request.json();
+        const { name, phone, classId, gradeLevel, email, defaultLessonPrice } = await request.json();
         if (!text(name)) return fail('Ad soyad zorunludur.');
 
         const updateData = { name: text(name), phone: text(phone) || null };
@@ -20,6 +21,12 @@ export async function PUT(request, { params }) {
             const price = parsePrice(defaultLessonPrice);
             if (price === undefined) return fail('Ders ücreti geçerli bir sayı olmalıdır.');
             updateData.default_lesson_price = price;
+        }
+
+        if (gradeLevel !== undefined) {
+            const grade = parseGrade(gradeLevel);
+            if (!grade) return fail('Sınıf seviyesini seçin.');
+            updateData.class_level = grade;
         }
 
         if (classId !== undefined) {

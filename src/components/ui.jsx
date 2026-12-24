@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import Icon from '@/components/Icon';
+import { GRADE_LEVELS, gradeLabel } from '@/lib/gradeLevel';
 
 const cx = (...parts) => parts.filter(Boolean).join(' ');
 
@@ -119,10 +120,21 @@ export function Choice({ label, options, value, onChange, hideLabel = false }) {
     );
 }
 
-export function Checkbox({ label, hint, checked, onChange }) {
+export function GradeField({ value, onChange }) {
     return (
-        <label className="flex cursor-pointer items-start gap-3">
-            <input type="checkbox" checked={checked} onChange={onChange} className="mt-1 h-5 w-5 shrink-0 accent-ink" />
+        <Field label="Sınıf seviyesi" hint="5–8. sınıfta testler 4 şıklı, 9. sınıf ve üzerinde 5 şıklı olur.">
+            <select required value={value} onChange={(e) => onChange(e.target.value)} className="field">
+                <option value="">Seviye seçin</option>
+                {GRADE_LEVELS.map((grade) => <option key={grade} value={grade}>{gradeLabel(grade)}</option>)}
+            </select>
+        </Field>
+    );
+}
+
+export function Checkbox({ label, hint, checked, onChange, disabled = false }) {
+    return (
+        <label className={cx('flex items-start gap-3', disabled ? 'opacity-50' : 'cursor-pointer')}>
+            <input type="checkbox" checked={checked} onChange={onChange} disabled={disabled} className="mt-1 h-5 w-5 shrink-0 accent-ink" />
             <span>
                 <span className="block text-ink">{label}</span>
                 {hint && <span className="block text-caption text-muted">{hint}</span>}

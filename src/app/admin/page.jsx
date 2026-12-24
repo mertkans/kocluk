@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/apiFetch';
 import { supabase } from '@/lib/supabaseClient';
 import { assignmentSummary, Empty, Figures, LinkButton, Loading, Page, PageTitle, Section } from '@/components/ui';
+import { gradeLabel } from '@/lib/gradeLevel';
 
 export default function AdminPage() {
     const [teachers, setTeachers] = useState([]);
@@ -112,7 +113,7 @@ function UserTable({ users, withClass = false, onDelete, deletingId }) {
                 <tr>
                     <th>Ad soyad</th>
                     <th className="hidden sm:table-cell">E-posta</th>
-                    {withClass && <th className="hidden sm:table-cell">Sınıf</th>}
+                    {withClass && <th className="hidden sm:table-cell">Sınıf seviyesi</th>}
                     <th className="act"><span className="sr-only">İşlemler</span></th>
                 </tr>
             </thead>
@@ -122,11 +123,11 @@ function UserTable({ users, withClass = false, onDelete, deletingId }) {
                         <td>
                             <span className="row-name">{u.name}</span>
                             <div className="text-caption [overflow-wrap:anywhere] sm:hidden">
-                                {withClass && `${u.class_level || 'Sınıfsız'}, `}{u.email}
+                                {withClass && `${gradeLabel(u.class_level) || 'Seviye girilmemiş'}, `}{u.email}
                             </div>
                         </td>
                         <td className="hidden [overflow-wrap:anywhere] sm:table-cell">{u.email}</td>
-                        {withClass && <td className="hidden sm:table-cell">{u.class_level || 'Belirtilmemiş'}</td>}
+                        {withClass && <td className="hidden sm:table-cell">{gradeLabel(u.class_level) || 'Girilmemiş'}</td>}
                         <td className="act">
                             <LinkButton onClick={() => onDelete(u.id, u.name)} disabled={deletingId === u.id}>
                                 {deletingId === u.id ? 'Siliniyor…' : 'Sil'}

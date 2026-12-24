@@ -6,9 +6,10 @@ import { useAuth } from '@/context/AuthProvider';
 import { apiFetch } from '@/lib/apiFetch';
 import { supabase } from '@/lib/supabaseClient';
 import Link from 'next/link';
-import { assignmentSummary, Button, Choice, ConfirmDialog, Empty, Field, Figures, LinkButton, Loading, Notice, Page, PageTitle, Panel, ResultBar, Score, scoreColor, Section, TopicTable } from '@/components/ui';
+import { assignmentSummary, Button, Choice, ConfirmDialog, Empty, Field, Figures, GradeField, LinkButton, Loading, Notice, Page, PageTitle, Panel, ResultBar, Score, scoreColor, Section, TopicTable } from '@/components/ui';
 import { subDays, subMonths, startOfDay } from 'date-fns';
 import { getAssignmentTests } from '@/lib/evaluate';
+import { gradeLabel, parseGrade } from '@/lib/gradeLevel';
 
 const TIME_FILTERS = [
     { key: 'week', label: '1 hafta' },
@@ -52,7 +53,7 @@ export default function StudentDetailPage() {
     const [passwordLoading, setPasswordLoading] = useState(false);
 
     const [editing, setEditing] = useState(false);
-    const [editData, setEditData] = useState({ name: '', email: '', phone: '', classId: '', defaultLessonPrice: '' });
+    const [editData, setEditData] = useState({ name: '', email: '', phone: '', classId: '', gradeLevel: '', defaultLessonPrice: '' });
     const [editLoading, setEditLoading] = useState(false);
     const [editError, setEditError] = useState('');
     const [classes, setClasses] = useState([]);
@@ -129,6 +130,7 @@ export default function StudentDetailPage() {
             email: student.email || '',
             phone: student.phone || '',
             classId: student.class_id || '',
+            gradeLevel: parseGrade(student.class_level),
             defaultLessonPrice: student.default_lesson_price ?? '',
         });
         setEditError('');
@@ -299,6 +301,7 @@ export default function StudentDetailPage() {
                 back={{ href: '/teacher/students', label: 'Öğrenciler' }}
                 lead={
                     <>
+                        <span className="block">{gradeLabel(student.class_level) || 'Sınıf seviyesi girilmemiş'}</span>
                         <span className="[overflow-wrap:anywhere]">{student.email}</span>
                         {student.phone && <span className="block">{student.phone}</span>}
                         <span className="block">
@@ -344,6 +347,7 @@ export default function StudentDetailPage() {
                             <Field label="Telefon">
                                 <input type="tel" value={editData.phone} onChange={(e) => setEditData({ ...editData, phone: e.target.value })} placeholder="05XX XXX XX XX" className="field" />
                             </Field>
+                            <GradeField value={editData.gradeLevel} onChange={(gradeLevel) => setEditData({ ...editData, gradeLevel })} />
                             {classes.length === 0 ? (
                                 <div>
                                     <span className="mb-1.5 block text-ink">Sınıf</span>

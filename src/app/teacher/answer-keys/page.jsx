@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabaseClient';
 import Icon from '@/components/Icon';
 import OpticalForm from '@/components/OpticalForm';
 import { Button, Choice, ConfirmDialog, Dialog, DialogActions, Empty, Field, LinkButton, Loading, Notice, Page, PageTitle } from '@/components/ui';
+import { keepValidAnswers, OPTION_GROUPS } from '@/lib/gradeLevel';
 
 // ─── Yardımcı: dolu cevap sayısı ────────────────────────────────────────────
 const answeredCount = (ak) => Object.values(ak || {}).filter(Boolean).length;
@@ -125,6 +126,7 @@ export default function AnswerKeysPage() {
     const [showImportModal, setShowImportModal] = useState(false);
     const [importStep, setImportStep] = useState('upload'); // 'upload' | 'preview'
     const [importBookName, setImportBookName] = useState('');
+    const [importOptCount, setImportOptCount] = useState(4);
     const [importUnitName, setImportUnitName] = useState('');
     const [importFile, setImportFile] = useState(null);
     const [importing, setImporting] = useState(false);
@@ -178,8 +180,11 @@ export default function AnswerKeysPage() {
     const filteredCategories = filterCategory === 'all' || !groupedTemplates[filterCategory] ? categories : categories.filter(c => c === filterCategory);
 
     // ── Manuel modal ──────────────────────────────────────────────────────────
+    // En son eklenen anahtarın seviyesi hazır gelir, öğretmen değiştirebilir.
+    const lastOptCount = templates[0]?.option_count ?? 4;
+
     const openCreateModal = () => {
-        setManualName(''); setManualCategory(''); setManualQCount(20); setManualOptCount(5);
+        setManualName(''); setManualCategory(''); setManualQCount(20); setManualOptCount(lastOptCount);
         setManualAnswerKey({}); setManualFormStep('info');
         setManualMode('create'); setSelectedTemplate(null);
         setShowManualModal(true);
@@ -199,7 +204,7 @@ export default function AnswerKeysPage() {
             category: manualCategory.trim() || null,
             question_count: manualQCount,
             option_count: manualOptCount,
-            answer_key: answers,
+            answer_key: keepValidAnswers(answers, manualOptCount),
         }]);
         if (error) {
             alert(error.code === '23505' ? 'Bu isimde bir cevap anahtarı zaten mevcut.' : 'Kaydedilemedi: ' + error.message);
@@ -212,7 +217,7 @@ export default function AnswerKeysPage() {
 
     // ── Dosyadan ekleme ───────────────────────────────────────────────────────
     const openImportModal = () => {
-        setImportBookName(''); setImportUnitName(''); setImportFile(null);
+        setImportBookName(''); setImportUnitName(''); setImportFile(null); setImportOptCount(lastOptCount);
         setImporting(false); setImportError('');
         setExtractedTemplates([]); setEditedNames({});
         setImportStep('upload'); setShowImportModal(true);
@@ -226,6 +231,7 @@ export default function AnswerKeysPage() {
         const fd = new FormData();
         fd.append('file', importFile);
         fd.append('bookName', importBookName.trim());
+        fd.append('optionCount', String(importOptCount));
         if (importUnitName.trim()) {
             fd.append('unitName', importUnitName.trim());
         }
@@ -363,21 +369,14 @@ export default function AnswerKeysPage() {
                                     <input type="text" list="category-suggestions" value={manualCategory} onChange={(e) => setManualCategory(e.target.value)} placeholder="Örn: Hız Hibrit" className="field" />
                                     {bookSuggestions}
                                 </Field>
-                                <div className="grid gap-5 sm:grid-cols-2">
-                                    <Field label="Soru sayısı">
-                                        <input
-                                            type="number" min={1} max={100} value={manualQCount}
-                                            onChange={(e) => setManualQCount(Math.max(1, Math.min(100, parseInt(e.target.value) || 1)))}
-                                            className="field"
-                                        />
-                                    </Field>
-                                    <Choice
-                                        label="Şık sayısı"
-                                        value={manualOptCount}
-                                        onChange={setManualOptCount}
-                                        options={[{ value: 4, label: '4 (A–D)' }, { value: 5, label: '5 (A–E)' }]}
+                                <Choice label="Sınıf seviyesi" value={manualOptCount} onChange={setManualOptCount} options={OPTION_GROUPS} />
+                                <Field label="Soru sayısı">
+                                    <input
+                                        type="number" min={1} max={100} value={manualQCount}
+                                        onChange={(e) => setManualQCount(Math.max(1, Math.min(100, parseInt(e.target.value) || 1)))}
+                                        className="field"
                                     />
-                                </div>
+                                </Field>
                             </div>
                             <DialogActions>
                                 <Button onClick={() => { if (manualName.trim()) setManualFormStep('answers'); }} disabled={!manualName.trim()}>Cevaplara geç</Button>
@@ -424,6 +423,7 @@ export default function AnswerKeysPage() {
                                 >
                                     <input type="text" value={importUnitName} onChange={(e) => setImportUnitName(e.target.value)} placeholder="Örn: Çarpanlar ve Katlar" className="field" />
                                 </Field>
+                                <Choice label="Sınıf seviyesi" value={importOptCount} onChange={setImportOptCount} options={OPTION_GROUPS} />
                                 <div>
                                     <span className="mb-1.5 block text-ink">Cevap anahtarının fotoğrafı ya da PDF dosyası</span>
                                     <DropZone file={importFile} onFile={setImportFile} />

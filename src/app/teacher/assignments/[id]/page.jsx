@@ -8,6 +8,7 @@ import OpticalForm from '@/components/OpticalForm';
 import { getAssignmentTests } from '@/lib/evaluate';
 import Link from 'next/link';
 import { Empty, Figures, LinkButton, Loading, Page, PageTitle, Panel, Score, scoreColor, Section, TopicTable } from '@/components/ui';
+import { gradeLabel } from '@/lib/gradeLevel';
 
 export default function AssignmentDetailPage() {
     const { id } = useParams();
@@ -191,7 +192,7 @@ export default function AssignmentDetailPage() {
                                     <tr key={as.student_id}>
                                         <td>
                                             <Link href={`/teacher/students/${as.student_id}`} className="row-name">{student?.name}</Link>
-                                            {student?.class_level && <div className="text-caption">{student.class_level}</div>}
+                                            {gradeLabel(student?.class_level) && <div className="text-caption">{gradeLabel(student.class_level)}</div>}
                                             {isLate && <div className="text-caption text-error-text sm:hidden">Geç teslim</div>}
                                         </td>
                                         <td className="hidden sm:table-cell">

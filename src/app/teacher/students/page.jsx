@@ -5,7 +5,8 @@ import { useAuth } from '@/context/AuthProvider';
 import { apiFetch } from '@/lib/apiFetch';
 import { supabase } from '@/lib/supabaseClient';
 import Link from 'next/link';
-import { Button, ConfirmDialog, Empty, Field, LinkButton, Loading, Notice, Page, PageTitle, Panel } from '@/components/ui';
+import { Button, ConfirmDialog, Empty, Field, GradeField, LinkButton, Loading, Notice, Page, PageTitle, Panel } from '@/components/ui';
+import { gradeLabel } from '@/lib/gradeLevel';
 
 export default function TeacherStudentsPage() {
     const { profile } = useAuth();
@@ -13,7 +14,7 @@ export default function TeacherStudentsPage() {
     const [classes, setClasses] = useState([]);
     const [loading, setLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
-    const [formData, setFormData] = useState({ name: '', email: '', phone: '', classId: '', defaultLessonPrice: '' });
+    const [formData, setFormData] = useState({ name: '', email: '', phone: '', classId: '', gradeLevel: '', defaultLessonPrice: '' });
     const [formLoading, setFormLoading] = useState(false);
     const [formError, setFormError] = useState('');
     const [createdStudent, setCreatedStudent] = useState(null);
@@ -72,7 +73,7 @@ export default function TeacherStudentsPage() {
 
             if (data.success) {
                 setCreatedStudent(data.student);
-                setFormData({ name: '', email: '', phone: '', classId: '', defaultLessonPrice: '' });
+                setFormData({ name: '', email: '', phone: '', classId: '', gradeLevel: '', defaultLessonPrice: '' });
                 fetchStudents();
             } else {
                 setFormError(data.error);
@@ -148,6 +149,7 @@ export default function TeacherStudentsPage() {
                             <Field label="Telefon" optional>
                                 <input type="tel" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} placeholder="05XX XXX XX XX" className="field" />
                             </Field>
+                            <GradeField value={formData.gradeLevel} onChange={(gradeLevel) => setFormData({ ...formData, gradeLevel })} />
                             {classes.length === 0 ? (
                                 <div>
                                     <span className="mb-1.5 block text-ink">Sınıf</span>
@@ -196,10 +198,13 @@ export default function TeacherStudentsPage() {
                                 <td>
                                     <Link href={`/teacher/students/${s.id}`} className="row-name">{s.name}</Link>
                                     <div className="text-caption [overflow-wrap:anywhere] lg:hidden">
-                                        {s.classes?.name && <span className="sm:hidden">{s.classes.name}, </span>}{s.email}
+                                        <span className="sm:hidden">{[s.classes?.name, gradeLabel(s.class_level) || 'seviye girilmemiş'].filter(Boolean).join(', ')}, </span>{s.email}
                                     </div>
                                 </td>
-                                <td className="hidden sm:table-cell">{s.classes?.name || 'Sınıfsız'}</td>
+                                <td className="hidden sm:table-cell">
+                                    {s.classes?.name || 'Sınıfsız'}
+                                    <div className="text-caption">{gradeLabel(s.class_level) || 'Seviye girilmemiş'}</div>
+                                </td>
                                 <td className="hidden [overflow-wrap:anywhere] lg:table-cell">{s.email}</td>
                                 <td className="hidden whitespace-nowrap md:table-cell">{s.phone}</td>
                                 <td className="act">
