@@ -109,7 +109,7 @@ export default function OpticalForm({
     showTopics = false,
     topics = [],
     questionTopics = {},
-    onQuestionTopicChange,
+    onQuestionTopicsChange,
     onAddTopic,
     // Buton özelleştirme
     submitLabel,
@@ -150,10 +150,10 @@ export default function OpticalForm({
     };
 
     const handleBulkAssign = (topicId) => {
-        if (!onQuestionTopicChange) return;
-        for (let i = 1; i <= questionCount; i++) {
-            onQuestionTopicChange(i, topicId);
-        }
+        // Hepsi tek seferde gönderilir; soru soru gönderilince her biri öncekini eziyordu.
+        const next = {};
+        for (let i = 1; i <= questionCount; i++) next[i] = topicId;
+        onQuestionTopicsChange?.(topicId ? next : {});
         setBulkTopicOpen(false);
     };
 
@@ -243,7 +243,7 @@ export default function OpticalForm({
                                 <TopicDropdown
                                     topics={topics}
                                     selectedTopicId={questionTopics[qNumber] || null}
-                                    onChange={(topicId) => onQuestionTopicChange?.(qNumber, topicId)}
+                                    onChange={(topicId) => onQuestionTopicsChange?.({ ...questionTopics, [qNumber]: topicId })}
                                     onAddTopic={(name) => onAddTopic?.(name)}
                                 />
                             </div>

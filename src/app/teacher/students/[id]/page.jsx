@@ -78,7 +78,7 @@ export default function StudentDetailPage() {
 
         const { data: subsData } = await supabase
             .from('submissions')
-            .select('*, assignments!submissions_assignment_id_fkey(id, title, question_count, option_count, answer_key, question_topics, tests, created_at)')
+            .select('*, assignments!submissions_assignment_id_fkey(id, title, question_count, option_count, answer_key, question_topics, tests, created_at, due_date)')
             .eq('student_id', id);
         setSubmissions(subsData || []);
 

@@ -46,12 +46,6 @@ function TestCard({
         });
     };
 
-    const handleQuestionTopicChange = (qNumber, topicId) => {
-        const newTopics = { ...(test.question_topics || {}) };
-        newTopics[qNumber] = topicId;
-        updateField('question_topics', newTopics);
-    };
-
     const handleAnswerKeyChange = (answers) => {
         updateField('answer_key', answers);
     };
@@ -139,7 +133,7 @@ function TestCard({
                 showTopics={true}
                 topics={topics}
                 questionTopics={test.question_topics || {}}
-                onQuestionTopicChange={handleQuestionTopicChange}
+                onQuestionTopicsChange={(questionTopics) => updateField('question_topics', questionTopics)}
                 onAddTopic={onAddTopic}
                 onChange={handleAnswerKeyChange}
                 hideSubmit={true}
@@ -293,7 +287,7 @@ export default function NewAssignmentPage() {
                     option_count: firstTest.option_count,
                     answer_key: firstTest.answer_key,
                     question_topics: firstTest.question_topics,
-                    due_date: dueDate || null,
+                    due_date: dueDate ? new Date(dueDate).toISOString() : null,
                     tests: cleanTests,
                 }])
                 .select()

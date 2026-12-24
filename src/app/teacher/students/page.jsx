@@ -29,24 +29,14 @@ export default function TeacherStudentsPage() {
 
     const fetchStudents = async () => {
         setLoading(true);
-        // Önce classes join ile dene, hata olursa sadece users çek
-        let { data, error } = await supabase
+        // users ile classes arasında iki bağ var (sınıfın öğretmeni, öğrencinin sınıfı), hangisi olduğu belirtilmeli
+        const { data, error } = await supabase
             .from('users')
-            .select('*, classes(name)')
+            .select('*, classes!users_class_id_fkey(name)')
             .eq('role', 'student')
             .eq('created_by', profile.id)
             .order('created_at', { ascending: false });
-
-        if (error) {
-            // classes tablosu yoksa join'siz dene
-            const res = await supabase
-                .from('users')
-                .select('*')
-                .eq('role', 'student')
-                .eq('created_by', profile.id)
-                .order('created_at', { ascending: false });
-            data = res.data;
-        }
+        if (error) console.error('Öğrenciler okunamadı:', error);
         setStudents(data || []);
         setLoading(false);
     };

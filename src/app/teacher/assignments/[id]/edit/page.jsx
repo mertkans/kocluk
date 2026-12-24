@@ -183,10 +183,7 @@ export default function EditAssignmentPage() {
                                     showTopics={true}
                                     topics={topics}
                                     questionTopics={qt}
-                                    onQuestionTopicChange={(qNumber, topicId) => {
-                                        const newTopics = { ...qt, [qNumber]: topicId };
-                                        updateTest(index, { ...test, question_topics: newTopics });
-                                    }}
+                                    onQuestionTopicsChange={(questionTopics) => updateTest(index, { ...test, question_topics: questionTopics })}
                                     onAddTopic={handleAddTopic}
                                     onChange={(answers) => {
                                         updateTest(index, { ...test, answer_key: answers });

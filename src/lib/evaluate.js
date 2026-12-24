@@ -101,3 +101,28 @@ export function evaluateMultiTestSubmission(studentAnswersMap, tests) {
         },
     };
 }
+
+/**
+ * Teslimleri soru soru döker: her satır bir sorunun konusu ve sonucudur.
+ * Hem çok testli ({ test_0: { "1": "A" } }) hem eski ({ "1": "A" }) cevap biçimini okur.
+ * @param {Array} submissions - assignments alanı dolu teslimler
+ * @returns {Array<{ studentId: string, topicId: string|null, result: 'correct'|'incorrect'|'empty' }>}
+ */
+export function listGradedQuestions(submissions) {
+    return submissions.flatMap((sub) => {
+        if (!sub.assignments) return [];
+        const tests = getAssignmentTests(sub.assignments);
+        const answers = sub.answers || {};
+        const isNested = tests.some((test) => answers[test.id] && typeof answers[test.id] === 'object');
+
+        return tests.flatMap((test) => {
+            const testAnswers = isNested ? answers[test.id] || {} : tests.length === 1 ? answers : {};
+            const { feedback } = evaluateSubmission(testAnswers, test.answer_key || {});
+            return Object.entries(feedback).map(([qNum, result]) => ({
+                studentId: sub.student_id,
+                topicId: test.question_topics?.[qNum] || null,
+                result,
+            }));
+        });
+    });
+}

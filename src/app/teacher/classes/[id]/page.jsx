@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthProvider';
 import { supabase } from '@/lib/supabaseClient';
 import Link from 'next/link';
+import { listGradedQuestions } from '@/lib/evaluate';
 import { Empty, Figures, LinkButton, Loading, Page, PageTitle, Panel, ResultBar, scoreColor, Section, TopicTable } from '@/components/ui';
 
 export default function ClassDetailPage() {
@@ -44,7 +45,7 @@ export default function ClassDetailPage() {
         if (studentIds.length > 0) {
             const { data: subData } = await supabase
                 .from('submissions')
-                .select('*, assignments!submissions_assignment_id_fkey(id, title, question_count, answer_key, question_topics)')
+                .select('*, assignments!submissions_assignment_id_fkey(id, title, question_count, option_count, answer_key, question_topics, tests)')
                 .in('student_id', studentIds);
             setSubmissions(subData || []);
         }
@@ -59,82 +60,42 @@ export default function ClassDetailPage() {
         setLoading(false);
     };
 
+    const questions = useMemo(() => listGradedQuestions(submissions), [submissions]);
+
     // Öğrenci bazlı istatistikler
     const studentStats = useMemo(() => {
         return students.map(student => {
-            const subs = submissions.filter(sub => sub.student_id === student.id);
-            let totalQ = 0, correct = 0;
-
-            for (const sub of subs) {
-                const assignment = sub.assignments;
-                if (!assignment) continue;
-                const answerKey = assignment.answer_key || {};
-                const studentAnswers = sub.answers || {};
-
-                for (const [qNum, correctAns] of Object.entries(answerKey)) {
-                    totalQ++;
-                    if (studentAnswers[qNum] === correctAns) correct++;
-                }
-            }
+            const own = questions.filter(q => q.studentId === student.id);
+            const correct = own.filter(q => q.result === 'correct').length;
 
             return {
                 ...student,
-                submissionCount: subs.length,
-                totalQuestions: totalQ,
+                submissionCount: submissions.filter(sub => sub.student_id === student.id).length,
+                totalQuestions: own.length,
                 correct,
-                percentage: totalQ > 0 ? Math.round((correct / totalQ) * 100) : null,
+                percentage: own.length > 0 ? Math.round((correct / own.length) * 100) : null,
             };
         }).sort((a, b) => (b.percentage ?? -1) - (a.percentage ?? -1));
-    }, [students, submissions]);
+    }, [students, submissions, questions]);
 
     // Genel sınıf istatistikleri
     const classStats = useMemo(() => {
-        let totalQ = 0, correct = 0, incorrect = 0, empty = 0;
+        const counts = { correct: 0, incorrect: 0, empty: 0 };
+        for (const q of questions) counts[q.result]++;
 
-        for (const sub of submissions) {
-            const assignment = sub.assignments;
-            if (!assignment) continue;
-            const answerKey = assignment.answer_key || {};
-            const studentAnswers = sub.answers || {};
-
-            for (const [qNum, correctAns] of Object.entries(answerKey)) {
-                totalQ++;
-                const sa = studentAnswers[qNum];
-                if (!sa) empty++;
-                else if (sa === correctAns) correct++;
-                else incorrect++;
-            }
-        }
-
-        const percentage = totalQ > 0 ? Math.round((correct / totalQ) * 100) : 0;
-        return { totalQ, correct, incorrect, empty, percentage, submissionCount: submissions.length };
-    }, [submissions]);
+        const totalQ = questions.length;
+        const percentage = totalQ > 0 ? Math.round((counts.correct / totalQ) * 100) : 0;
+        return { totalQ, ...counts, percentage, submissionCount: submissions.length };
+    }, [submissions, questions]);
 
     // Konu bazlı istatistikler
     const topicStats = useMemo(() => {
         const topicMap = {};
-
-        for (const sub of submissions) {
-            const assignment = sub.assignments;
-            if (!assignment) continue;
-            const answerKey = assignment.answer_key || {};
-            const questionTopics = assignment.question_topics || {};
-            const studentAnswers = sub.answers || {};
-
-            for (const [qNum, correctAns] of Object.entries(answerKey)) {
-                const topicId = questionTopics[qNum];
-                if (!topicId) continue;
-
-                if (!topicMap[topicId]) {
-                    topicMap[topicId] = { total: 0, correct: 0, incorrect: 0, empty: 0 };
-                }
-
-                const sa = studentAnswers[qNum];
-                topicMap[topicId].total++;
-                if (!sa) topicMap[topicId].empty++;
-                else if (sa === correctAns) topicMap[topicId].correct++;
-                else topicMap[topicId].incorrect++;
-            }
+        for (const { topicId, result } of questions) {
+            if (!topicId) continue;
+            topicMap[topicId] ??= { total: 0, correct: 0, incorrect: 0, empty: 0 };
+            topicMap[topicId].total++;
+            topicMap[topicId][result]++;
         }
 
         return Object.entries(topicMap)
@@ -148,7 +109,7 @@ export default function ClassDetailPage() {
                 };
             })
             .sort((a, b) => a.percentage - b.percentage);
-    }, [submissions, topics]);
+    }, [questions, topics]);
 
     if (loading || !classInfo) return <Loading />;
 
