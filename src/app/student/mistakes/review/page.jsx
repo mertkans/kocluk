@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/apiFetch';
 import { errorTypeLabel, REVIEW_GAPS } from '@/lib/mistakes';
-import { MistakePhoto } from '@/components/mistakes';
+import MistakePhoto from '@/components/MistakePhoto';
 import { Button, Checkbox, Choice, Empty, LinkButton, LoadError, Loading, Notice, Page, PageTitle, Panel } from '@/components/ui';
 
 function Result({ correct, question: q, choice, onLesson }) {

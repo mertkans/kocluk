@@ -25,6 +25,14 @@ export async function putPhoto(key, bytes, contentType) {
     if (!res.ok) throw new Error(`R2 yükleme: ${res.status}`);
 }
 
+/** Fotoğrafın içeriği; dosya yoksa null. */
+export async function getPhoto(key) {
+    const res = await client.fetch(urlFor(key));
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`R2 okuma: ${res.status}`);
+    return res;
+}
+
 export async function deletePhoto(key) {
     const res = await client.fetch(urlFor(key), { method: 'DELETE' });
     if (!res.ok && res.status !== 404) throw new Error(`R2 silme: ${res.status}`);

@@ -28,6 +28,8 @@ export const REVIEW_GAPS = [3, 10, 30];
 export const MAX_ACTIVE = 200;
 export const PHOTO_KEEP_DAYS = 30;
 export const MAX_TAG_LENGTH = 80;
+// Telefonda hazırlanabilsin ve dosya kolay gönderilebilsin diye
+export const MAX_PDF_QUESTIONS = 60;
 export const MAX_PHOTO_BYTES = 600 * 1024;
 
 /** Etkin tarihleri yyyy-MM-dd olarak gün kaydırır (saat diliminden bağımsız). */

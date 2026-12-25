@@ -4,14 +4,17 @@ import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/apiFetch';
 import { gradeLabel } from '@/lib/gradeLevel';
+import { MAX_PDF_QUESTIONS } from '@/lib/mistakes';
+import MistakePdfDialog from '@/components/MistakePdfDialog';
 import { ErrorTypeTable, FilteredQuestions, QuestionDialog, QuestionGrid, SubjectTable } from '@/components/mistakes';
-import { Checkbox, Empty, Figures, LoadError, Loading, Notice, Page, PageTitle, Section } from '@/components/ui';
+import { Checkbox, Empty, Figures, LinkButton, LoadError, Loading, Notice, Page, PageTitle, Section } from '@/components/ui';
 
 export default function StudentNotebookPage() {
     const { id } = useParams();
     const [data, setData] = useState(null);
     const [error, setError] = useState(null);
     const [openId, setOpenId] = useState(null);
+    const [pdfOpen, setPdfOpen] = useState(false);
     const [busy, setBusy] = useState(false);
     const [flagError, setFlagError] = useState(null);
 
@@ -36,6 +39,8 @@ export default function StudentNotebookPage() {
     const { student, questions } = data;
     const forLesson = questions.filter((q) => q.for_lesson);
     const unsolved = questions.filter((q) => !q.learned_at && q.last_correct === false && !q.for_lesson);
+    const lessonPhotos = forLesson.filter((q) => q.photo).slice(0, MAX_PDF_QUESTIONS);
+    const pdf = { student, photoPath: (questionId) => `/api/teacher/mistakes/${id}/photo/${questionId}` };
     const open = questions.find((q) => q.id === openId);
     const openQuestion = (q) => { setFlagError(null); setOpenId(q.id); };
 
@@ -77,7 +82,7 @@ export default function StudentNotebookPage() {
                         ]}
                     />
                     {forLesson.length > 0 && (
-                        <Section title="Derste çözülecekler"><QuestionGrid questions={forLesson} onOpen={openQuestion} /></Section>
+                        <Section title="Derste çözülecekler" aside={lessonPhotos.length > 0 && <LinkButton onClick={() => setPdfOpen(true)}>Bu sorulardan PDF hazırla</LinkButton>}><QuestionGrid questions={forLesson} onOpen={openQuestion} /></Section>
                     )}
                     {unsolved.length > 0 && (
                         <Section title="Hâlâ çözülemeyenler"><QuestionGrid questions={unsolved} onOpen={openQuestion} /></Section>
@@ -86,10 +91,11 @@ export default function StudentNotebookPage() {
                         <Section title="Hata türleri"><ErrorTypeTable questions={questions} /></Section>
                         <Section title="Derslere göre"><SubjectTable questions={questions} /></Section>
                     </div>
-                    <Section title="Bütün sorular"><FilteredQuestions questions={questions} onOpen={openQuestion} /></Section>
+                    <Section title="Bütün sorular"><FilteredQuestions questions={questions} onOpen={openQuestion} pdf={pdf} /></Section>
                 </>
             )}
 
+            {pdfOpen && <MistakePdfDialog {...pdf} questions={lessonPhotos} onClose={() => setPdfOpen(false)} />}
             {open && (
                 <QuestionDialog question={open} onClose={() => setOpenId(null)} locked={busy}>
                     <div className="mt-6 space-y-4">

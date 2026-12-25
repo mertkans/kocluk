@@ -140,7 +140,11 @@ export default function MistakesPage() {
             </div>
 
             <Section title="Sorularım">
-                <FilteredQuestions questions={questions} onOpen={(q) => setOpenId(q.id)} />
+                <FilteredQuestions
+                    questions={questions}
+                    onOpen={(q) => setOpenId(q.id)}
+                    pdf={{ student: profile, photoPath: (id) => `/api/student/mistakes/${id}/photo` }}
+                />
             </Section>
 
             <Section title="Derslere göre">

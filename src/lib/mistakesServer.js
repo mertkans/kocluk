@@ -1,7 +1,7 @@
 import 'server-only';
-import { text } from '@/lib/apiAuth';
+import { fail, text } from '@/lib/apiAuth';
 import { ALL_SUBJECTS, ERROR_TYPES, isDue, MAX_TAG_LENGTH, PHOTO_KEEP_DAYS } from '@/lib/mistakes';
-import { deletePhoto, signedPhotoUrl, storageReady } from '@/lib/r2';
+import { deletePhoto, getPhoto, signedPhotoUrl, storageReady } from '@/lib/r2';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
 // Sunucu UTC çalışır; tekrar günleri Türkiye saatine göre başlar.
@@ -82,6 +82,18 @@ export async function findOwnQuestion(studentId, id) {
     const { data, error } = await supabaseAdmin.from('mistake_questions').select('*').eq('id', id).eq('student_id', studentId).maybeSingle();
     if (error) throw error;
     return data;
+}
+
+/** Fotoğrafı kendi adresimizden verir. Yetki denetimi bunu çağıran adreste yapılır. */
+export async function photoResponse(question) {
+    const photo = question.photo_key && storageReady ? await getPhoto(question.photo_key) : null;
+    if (!photo) return fail('Fotoğraf bulunamadı.', 404);
+    return new Response(photo.body, {
+        headers: {
+            'Content-Type': question.photo_key.endsWith('.webp') ? 'image/webp' : 'image/jpeg',
+            'Cache-Control': 'private, no-store',
+        },
+    });
 }
 
 /**
