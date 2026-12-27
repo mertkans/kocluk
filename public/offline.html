@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="robots" content="noindex">
+<title>İnternet bağlantısı yok | Dersi.tr</title>
+<style>
+  @font-face { font-family: Roboto; src: url(/fonts/roboto-400.ttf); font-weight: 400; }
+  @font-face { font-family: Rubik; src: url(/fonts/rubik-600.ttf); font-weight: 600; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #fbf6f1; color: #5c5c5c; font: 17px/27.2px Roboto, sans-serif; }
+  header { background: #fff; height: 79px; padding: 0 16px; display: flex; align-items: center; }
+  header img { height: 48px; width: auto; }
+  main { max-width: 842px; margin: 0 auto; padding: 48px 16px; }
+  h1 { font: 600 29px/40px Rubik, sans-serif; color: #1e1e1e; }
+  p { margin: 12px 0 28px; max-width: 520px; }
+  button {
+    border: 0; border-radius: 4px; background: #ff6011; color: #fff; padding: 13px 26px;
+    font: 600 19px/28px Rubik, sans-serif; cursor: pointer;
+  }
+  button:hover { background: #ff8c52; }
+  button:focus-visible { outline: 2px solid #1e1e1e; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header><img src="/dersi-logo.png" alt="dersi.tr" width="500" height="130"></header>
+<main>
+  <h1>İnternet bağlantısı yok</h1>
+  <p>Ödevleriniz ve hata defteriniz internetle açılır. Bağlantınız gelince sayfa kendiliğinden yenilenir.</p>
+  <button type="button">Tekrar Dene</button>
+</main>
+<script>
+  // Bu sayfa, açılmak istenen adresin yerinde gösterilir; yenilemek o adresi açar.
+  const reload = () => location.reload();
+  document.querySelector('button').addEventListener('click', reload);
+  window.addEventListener('online', reload);
+</script>
+</body>
+</html>

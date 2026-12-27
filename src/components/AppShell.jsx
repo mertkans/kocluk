@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthProvider';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import Icon from '@/components/Icon';
+import { InstallBanner, InstallMenuItem } from '@/components/InstallApp';
 
 const MENUS = {
     admin: [
@@ -157,6 +158,7 @@ function Header() {
                             </li>
                         ))}
                     </ul>
+                    <InstallMenuItem />
                     <div className="mt-3 flex items-center justify-between gap-4 border-t border-border pt-4">
                         <span className="truncate">{profile.name}</span>
                         <button type="button" onClick={signOut} className="link whitespace-nowrap">Çıkış yap</button>
@@ -168,11 +170,13 @@ function Header() {
 }
 
 export default function AppShell({ role, children }) {
+    const pathname = usePathname();
     return (
         <ProtectedRoute allowedRoles={[role]}>
-            <div className="min-h-screen">
+            <div className="flex min-h-dvh flex-col">
                 <Header />
-                <main className="px-4 pt-8 pb-20 sm:px-6 sm:pt-12">{children}</main>
+                <main className="grow px-4 pt-8 pb-20 sm:px-6 sm:pt-12">{children}</main>
+                {pathname === `/${role}` && <InstallBanner />}
             </div>
         </ProtectedRoute>
     );

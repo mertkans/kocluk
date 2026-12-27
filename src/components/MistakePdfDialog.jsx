@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, Choice, Dialog, DialogActions, LinkButton, Notice } from '@/components/ui';
 import MistakePhoto from '@/components/MistakePhoto';
 import { gradeLabel } from '@/lib/gradeLevel';
+import { isInstalledIos } from '@/lib/install';
 import { buildMistakePdf } from '@/lib/mistakePdf';
 
 const LAYOUTS = [
@@ -114,6 +115,8 @@ export default function MistakePdfDialog({ questions, student, photoPath, onClos
     }
 
     if (result) {
+        // iPhone'da ana ekrandan açılan sitede indirme güvenilir değil; paylaşma penceresindeki "Dosyalar'a Kaydet" kullanılır
+        const onlyShare = result.shareable && isInstalledIos();
         const wideNumbers = result.items.filter((item) => item.wide).map((item) => item.number);
         return (
             <Dialog title="PDF hazır" titleCase={false} onClose={onClose}>
@@ -127,8 +130,8 @@ export default function MistakePdfDialog({ questions, student, photoPath, onClos
                 </p>
                 {error && <div className="mt-4"><Notice>{error}</Notice></div>}
                 <DialogActions>
-                    <Button onClick={download} className="normal-case">PDF&apos;i indir</Button>
-                    {result.shareable && <LinkButton onClick={share}>Paylaş</LinkButton>}
+                    <Button onClick={onlyShare ? share : download} className="normal-case">{onlyShare ? 'Kaydet veya paylaş' : <>PDF&apos;i indir</>}</Button>
+                    {result.shareable && !onlyShare && <LinkButton onClick={share}>Paylaş</LinkButton>}
                     <LinkButton onClick={() => { setResult(null); setError(null); }}>Düzeni değiştir</LinkButton>
                 </DialogActions>
             </Dialog>
